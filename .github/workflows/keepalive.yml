@@ -1,12 +1,12 @@
 name: keepalive
 
 # Render's free tier stops a web service after ~15 minutes without traffic.
-# Pinging /login every 10 minutes keeps it warm so users don't wait for a
+# Pinging /login every 5 minutes keeps it warm so users don't wait for a
 # cold start. Scheduled runs can be delayed by GitHub, so each run retries.
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 jobs:
