@@ -270,7 +270,7 @@ $getDateTime = date("F d, Y H:i:s", $dateTime);
     <div class="container">
         <div class="row align-items-center">
             <div class="col-md-8">
-                <h1 class="dashboard-title">Welcome, <?= $user->fullname ?></h1>
+                <h1 class="dashboard-title">Welcome, <?= esc($user->fullname ?: $user->username) ?></h1>
                 <p class="dashboard-subtitle">Here's what's happening with your account today.</p>
             </div>
             <div class="col-md-4 text-md-end text-center">

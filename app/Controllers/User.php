@@ -317,13 +317,10 @@ class User extends BaseController
     {
         $user = $this->user;
 
-        // Floating Telegram button opens settings?tg=1. Generate a fresh
-        // one-time code immediately so the user only has to tap "Open Telegram".
-        if (! $this->request->getPost() && $this->request->getGet('tg') && ! session()->getFlashdata('tg_code'))
-            return $this->telegram_link_code();
-
-        if ($this->request->getPost('telegram_form'))
-            return $this->telegram_link_code();
+        // The floating Telegram button opens settings?tg=1#telegram. The user
+        // simply pastes the Chat ID shown by the bot; no code copying needed.
+        if ($this->request->getPost('telegram_chat_form'))
+            return $this->telegram_link_chat();
         if (($user->level == 1) || ($user->level == 2)) 
         {
             if ($this->request->getPost('password_form'))
@@ -356,25 +353,98 @@ class User extends BaseController
     }
 
     /**
-     * Create a one-time code that links this panel account to the Telegram bot.
+     * Link this panel account to a Telegram chat by its numeric Chat ID.
+     *
+     * The bot must be able to message the chat (the user has to press /start
+     * once), which is why we send a confirmation before saving the link.
      */
-    private function telegram_link_code()
+    private function telegram_link_chat()
     {
         helper('telegram');
 
-        try {
-            $result = telegram_create_link_code(db_connect(), (int) $this->user->id_users);
-        } catch (\Throwable $e) {
-            log_message('error', 'Could not create Telegram link code: {message}', ['message' => $e->getMessage()]);
-            return redirect()->to('settings')->with('msgDanger', 'Could not generate a Telegram code. Please try again.');
+        $chatId = trim((string) $this->request->getPost('telegram_chat_id'));
+
+        if (! preg_match('/^[0-9]{5,20}$/', $chatId)) {
+            return redirect()->to('settings#telegram')
+                ->with('tg_msg_type', 'danger')->with('tg_msg', 'Telegram Chat ID sirf numbers me hona chahiye.');
         }
 
-        $expires = strtotime($result['expires_at']);
+        $api = new \App\Libraries\TelegramApi();
 
-        return redirect()->to('settings')
-            ->with('tg_code', $result['code'])
-            ->with('tg_code_expires', date('h:i A', $expires ?: time() + 600))
-            ->with('msgSuccess', 'Telegram link code generated.');
+        if (! $api->isConfigured()) {
+            return redirect()->to('settings#telegram')
+                ->with('tg_msg_type', 'danger')->with('tg_msg', 'Telegram bot is not configured on the server.');
+        }
+
+        // Only private chats can be linked, and the chat must exist.
+        $chat = $api->getChat($chatId);
+        if (empty($chat['ok']) || (string) ($chat['result']['type'] ?? '') !== 'private') {
+            return redirect()->to('settings#telegram')
+                ->with('tg_msg_type', 'danger')->with('tg_msg', 'Chat ID valid nahi hai. Pehle bot ko /start bhejein, phir apna Chat ID copy karein.');
+        }
+
+        $user       = $this->user;
+        $db         = db_connect();
+        $now        = date('Y-m-d H:i:s');
+        $botName    = \App\Libraries\TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot');
+
+        telegram_ensure_schema($db);
+
+        $db->transBegin();
+
+        try {
+            // One Telegram chat ↔ one panel account.
+            $db->table('telegram_links')->where('telegram_id', $chatId)->delete();
+            $db->table('telegram_links')->where('id_users', (int) $user->id_users)->delete();
+
+            $db->table('telegram_links')->insert([
+                'telegram_id'  => $chatId,
+                'id_users'     => (int) $user->id_users,
+                'username'     => (string) $user->username,
+                'linked_at'    => $now,
+                'fail_count'   => 0,
+                'last_fail_at' => null,
+                'last_text'    => null,
+                'created_at'   => $now,
+                'updated_at'   => $now,
+            ]);
+
+            // Old one-time codes are no longer needed.
+            $db->table('telegram_link_codes')->where('id_users', (int) $user->id_users)->delete();
+
+            if (! $db->transStatus()) {
+                throw new \RuntimeException('Telegram link transaction failed');
+            }
+
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Could not save Telegram chat link: {message}', ['message' => $e->getMessage()]);
+
+            return redirect()->to('settings#telegram')
+                ->with('tg_msg_type', 'danger')->with('tg_msg', 'Telegram link save nahi hua. Please try again.');
+        }
+
+        $sent = $api->sendMessage(
+            $chatId,
+            "✅ <b>ACCOUNT LINKED</b>\n"
+            . "━━━━━━━━━━━━━━━━━━━━\n"
+            . '👤 Panel user: <b>' . esc($user->username) . "</b>\n"
+            . "⚡ <b>KAMLESH VIP PANEL</b>\n"
+            . "━━━━━━━━━━━━━━━━━━━━\n"
+            . "Ab bot par /help bhejein aur keys manage karein."
+        );
+
+        if (empty($sent['ok'])) {
+            // The bot cannot message this chat yet, so the link would be dead.
+            $db->table('telegram_links')->where('telegram_id', $chatId)->delete();
+
+            return redirect()->to('settings#telegram')
+                ->with('tg_msg_type', 'danger')->with('tg_msg', 'Bot is chat ko message nahi bhej paya. Pehle @' . $botName . ' ko /start bhejein, phir dobara try karein.');
+        }
+
+        return redirect()->to('settings#telegram')
+            ->with('tg_msg_type', 'success')->with('tg_msg', 'Telegram chat linked successfully. Ab bot par /start bhejein.');
     }
         
     public function lib()

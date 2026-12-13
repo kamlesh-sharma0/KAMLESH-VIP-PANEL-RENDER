@@ -153,6 +153,14 @@ class TelegramApi
     }
 
     /**
+     * Look up a chat so the panel can verify a Chat ID before linking it.
+     */
+    public function getChat($chatId): array
+    {
+        return $this->call('getChat', ['chat_id' => $chatId]);
+    }
+
+    /**
      * Keep the Telegram command menu short and premium.
      */
     public function setMyCommands(array $commands): array

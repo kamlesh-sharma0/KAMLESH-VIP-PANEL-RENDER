@@ -155,11 +155,80 @@
       letter-spacing: 0.5px;
     }
 
-    .tg-code {
-      letter-spacing: 10px;
-      color: #FF4D5E !important;
-      font-weight: 800;
-      text-shadow: 0 0 22px rgba(255, 46, 77, 0.55);
+    .tg-linked-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(25, 135, 84, 0.12);
+      border: 1px solid rgba(25, 135, 84, 0.35);
+      color: #6ee7a8;
+      font-weight: 600;
+    }
+
+    .tg-linked-box small {
+      color: #9fb3a9;
+      font-weight: 400;
+    }
+
+    .tg-steps {
+      display: grid;
+      gap: 10px;
+      text-align: left;
+      max-width: 460px;
+      margin: 0 auto 18px;
+    }
+
+    .tg-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.92rem;
+      color: #c9d0dc;
+    }
+
+    .tg-step-num {
+      flex: 0 0 24px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #FF2E4D, #8E1226);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .tg-chat-input {
+      max-width: 460px;
+      margin: 0 auto 16px;
+    }
+
+    .tg-chat-input .form-control {
+      background: rgba(6, 8, 14, 0.85) !important;
+      border: 1px solid rgba(255, 46, 77, 0.3) !important;
+      color: #F8FAFC !important;
+      caret-color: #FF2E4D;
+      text-align: center;
+      font-weight: 600;
+      letter-spacing: 1px;
+      padding-right: 42px;
+    }
+
+    .tg-chat-input .form-control::placeholder {
+      color: #7C8494 !important;
+      letter-spacing: 0;
+      font-weight: 400;
+    }
+
+    .tg-chat-input .form-control:focus {
+      border-color: rgba(255, 46, 77, 0.7) !important;
+      box-shadow: 0 0 0 0.2rem rgba(255, 46, 77, 0.15) !important;
     }
 
     .tg-open-btn {
@@ -275,37 +344,57 @@
                     <i class="bi bi-telegram me-2"></i> Telegram Bot
                 </div>
                 <div class="card-body text-center">
-                    <?php $tgCode = session()->getFlashdata('tg_code'); ?>
-                    <?php if ($tgCode): ?>
-                        <p class="mb-2">Send this code to <a href="https://t.me/<?= esc($tg_bot) ?>" target="_blank" rel="noopener">@<?= esc($tg_bot) ?></a>:</p>
-                        <div class="display-5 fw-bold mb-3 tg-code"><?= esc($tgCode) ?></div>
-                        <p class="mb-3">In Telegram send <code>/link <?= esc($tgCode) ?></code></p>
-                        <a class="btn btn-submit tg-open-btn" href="https://t.me/<?= esc($tg_bot) ?>?start=<?= esc($tgCode) ?>" target="_blank" rel="noopener">
-                            <i class="bi bi-telegram me-2"></i> Open Telegram &amp; Link
-                        </a>
-                        <p class="text-muted small mt-3 mb-0">Valid until <?= esc(session()->getFlashdata('tg_code_expires') ?: '10 minutes') ?>. Generating another code cancels this one.</p>
-                    <?php else: ?>
-                        <p class="mb-3">
-                            Link your panel account to the Telegram bot to generate keys, check device slots and manage your balance without opening the website.
-                        </p>
-                        <p class="mb-3">
-                            Bot: <a href="https://t.me/<?= esc($tg_bot) ?>" target="_blank" rel="noopener"><i class="bi bi-telegram"></i> @<?= esc($tg_bot) ?></a>
-                        </p>
-                        <?php if (! empty($tg_link)): ?>
-                            <p class="text-success mb-3">
-                                <i class="bi bi-check2-circle"></i>
-                                Linked to Telegram ID <code><?= esc($tg_link->telegram_id) ?></code>
-                                <?php if (! empty($tg_link->linked_at)): ?>since <?= esc(date('d M Y', strtotime($tg_link->linked_at))) ?><?php endif; ?>.
-                            </p>
-                        <?php endif; ?>
-                        <?= form_open() ?>
-                        <input type="hidden" name="telegram_form" value="1">
-                        <button type="submit" class="btn btn-submit">
-                            <i class="bi bi-link-45deg me-2"></i> Generate Telegram link code
-                        </button>
-                        <?= form_close() ?>
-                        <p class="text-muted small mt-3 mb-0">A 6-digit code is valid for 10 minutes and works once. You will never need to send your password.</p>
+                    <?php $tgMsg = session()->getFlashdata('tg_msg'); ?>
+                    <?php if ($tgMsg): ?>
+                        <div class="alert alert-<?= esc(session()->getFlashdata('tg_msg_type') ?: 'info') ?> py-2 mb-3" role="alert">
+                            <?= esc($tgMsg) ?>
+                        </div>
                     <?php endif; ?>
+
+                    <p class="mb-3">
+                        Link your panel account to the Telegram bot to generate keys, check device slots and manage your balance without opening the website.
+                    </p>
+
+                    <?php if (! empty($tg_link)): ?>
+                        <div class="tg-linked-box mb-4">
+                            <i class="bi bi-check2-circle"></i>
+                            <span>Linked to Chat ID <b><?= esc($tg_link->telegram_id) ?></b></span>
+                            <?php if (! empty($tg_link->linked_at)): ?>
+                                <small>since <?= esc(date('d M Y', strtotime($tg_link->linked_at))) ?></small>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="tg-steps mb-3">
+                        <div class="tg-step">
+                            <span class="tg-step-num">1</span>
+                            <span>Telegram bot kholo aur <b>/start</b> bhejo — bot aapka <b>Chat ID</b> batayega.</span>
+                        </div>
+                        <div class="tg-step">
+                            <span class="tg-step-num">2</span>
+                            <span>Wahi Chat ID neeche paste karke <b>Link</b> dabao. Bas!</span>
+                        </div>
+                    </div>
+
+                    <a class="btn btn-submit tg-open-btn mb-4" href="https://t.me/<?= esc($tg_bot) ?>" target="_blank" rel="noopener">
+                        <i class="bi bi-telegram me-2"></i> Open @<?= esc($tg_bot) ?>
+                    </a>
+
+                    <?= form_open() ?>
+                    <input type="hidden" name="telegram_chat_form" value="1">
+                    <div class="input-group tg-chat-input">
+                        <input type="text" name="telegram_chat_id" id="telegram_chat_id" class="form-control"
+                               inputmode="numeric" pattern="[0-9]*" maxlength="20" autocomplete="off"
+                               placeholder="Enter your Telegram Chat ID"
+                               value="<?= esc($tg_link->telegram_id ?? '') ?>">
+                        <span class="input-icon"><i class="bi bi-hash"></i></span>
+                    </div>
+                    <button type="submit" class="btn btn-submit">
+                        <i class="bi bi-link-45deg me-2"></i> <?= ! empty($tg_link) ? 'Update Chat ID' : 'Link Telegram' ?>
+                    </button>
+                    <?= form_close() ?>
+
+                    <p class="text-muted small mt-3 mb-0">Chat ID sirf numbers me hota hai (e.g. 8607810430). Kabhi bhi apna website password mat bhejna.</p>
                 </div>
             </div>
         </div>
@@ -314,12 +403,15 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        // Scroll to the Telegram card when opened from the floating button
-        // or right after a link code is generated.
+        // Scroll to the Telegram card when opened from the floating button.
         var tgCard = document.getElementById('telegram');
-        if (tgCard && (window.location.hash === '#telegram' || document.querySelector('.tg-code'))) {
+        if (tgCard && (window.location.hash === '#telegram' || new URLSearchParams(window.location.search).has('tg'))) {
             setTimeout(function() {
                 tgCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                var tgInput = document.getElementById('telegram_chat_id');
+                if (tgInput && ! tgInput.value) {
+                    tgInput.focus({ preventScroll: true });
+                }
             }, 300);
         }
 

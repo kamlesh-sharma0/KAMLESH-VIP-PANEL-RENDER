@@ -120,7 +120,7 @@ class Telegram extends BaseController
                         ['command' => 'mykeys',  'description' => 'My latest keys'],
                         ['command' => 'balance', 'description' => 'Balance & expiry'],
                         ['command' => 'prices',  'description' => 'Price list'],
-                        ['command' => 'link',    'description' => 'Link panel account'],
+                        ['command' => 'link',    'description' => 'Get your Chat ID'],
                         ['command' => 'help',    'description' => 'All commands'],
                     ]);
                 }
