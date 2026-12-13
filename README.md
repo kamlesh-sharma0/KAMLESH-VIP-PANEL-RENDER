@@ -1,63 +1,58 @@
-# CodeIgniter 4 Application Starter
+# KAMLESH VIP PANEL
 
-## What is CodeIgniter?
+BGMI / PUBG license panel built on CodeIgniter 4. Dark obsidian-red interface,
+key generation with per-key phone limits, reseller balances, referrals, and a
+JSON connect API for the mod client.
 
-CodeIgniter is a PHP full-stack web framework that is light, fast, flexible and secure.
-More information can be found at the [official site](http://codeigniter.com).
+## Features
 
-This repository holds a composer-installable app starter.
-It has been built from the
-[development repository](https://github.com/codeigniter4/CodeIgniter4).
+- Username/password login; registration with optional referral code.
+- Key list with game, duration, expiry, and `devices / max_devices` usage.
+- Key generation for owners, admins, and resellers (balance-based pricing).
+- Device limit enforcement on the connect API (`KEY SLOTS FULL!!` on overflow).
+- Referral codes with saldo, expiry, level, optional unlimited usage, and a
+  per-code usage counter plus a total.
+- Server page for maintenance mode, mod name, mod status and feature toggles.
+- Dark/red theme that stacks key cards on phones.
 
-More information about the plans for version 4 can be found in [the announcement](http://forum.codeigniter.com/thread-62615.html) on the forums.
+## Where it runs
 
-The user guide corresponding to this version of the framework can be found
-[here](https://codeigniter4.github.io/userguide/).
+Two deployment targets are supported from the same code:
 
-## Installation & updates
+1. **Render + Neon PostgreSQL** (public, 24/7 while the free instance is kept
+   warm): see `RENDER-DEPLOY.md` in the private repository.
+2. **Shared PHP/MySQL hosting** (e.g. InfinityFree): use
+   `panel-app-infinityfree.zip` and follow `DEPLOY-INFINITYFREE.md`.
 
-`composer create-project codeigniter4/appstarter` then `composer update` whenever
-there is a new release of the framework.
+The legacy code calls `mysqli_*`. On Render,
+`app/Database/mysqli_shim.php` translates those calls to PostgreSQL;
+`app/Database/db_bootstrap.php` picks the driver automatically:
 
-When updating, check the release notes to see if there are any changes you might need to apply
-to your `app` folder. The affected files can be copied or merged from
-`vendor/codeigniter4/framework/app`.
+- `DATABASE_URL` set → PostgreSQL via the shim.
+- otherwise → native MySQLi using the `database.default.*` values in `.env`.
 
-## Setup
+## Local development
 
-Copy `env` to `.env` and tailor for your app, specifically the baseURL
-and any database settings.
+```sh
+composer install
+cp env .env         # set database.default.* values
+php spark serve
+```
 
-## Important Change with index.php
+PHP 8.1+ with `intl`, `mbstring`, `mysqli` (plus `pgsql` for PostgreSQL).
 
-`index.php` is no longer in the root of the project! It has been moved inside the *public* folder,
-for better security and separation of components.
+## Database
 
-This means that you should configure your web server to "point" to your project's *public* folder, and
-not to the project root. A better practice would be to configure a virtual host to point there. A poor practice would be to point your web server to the project root and expect to enter *public/...*, as the rest of your logic and the
-framework are exposed.
+- `database.sql` — MySQL schema and seed data.
+- `database-pg.sql` — PostgreSQL schema and seed data (Render/Neon).
 
-**Please** read the user guide for a better explanation of how CI4 works!
+Seeded accounts are listed in the deployment notes; change their passwords
+before making the panel public.
 
-## Repository Management
+## Notes
 
-We use Github issues, in our main repository, to track **BUGS** and to track approved **DEVELOPMENT** work packages.
-We use our [forum](http://forum.codeigniter.com) to provide SUPPORT and to discuss
-FEATURE REQUESTS.
-
-This repository is a "distribution" one, built by our release preparation script.
-Problems with it can be raised on our forum, or as issues in the main repository.
-
-## Server Requirements
-
-PHP version 7.3 or higher is required, with the following extensions installed:
-
-- [intl](http://php.net/manual/en/intl.requirements.php)
-- [libcurl](http://php.net/manual/en/curl.requirements.php) if you plan to use the HTTP\CURLRequest library
-
-Additionally, make sure that the following extensions are enabled in your PHP:
-
-- json (enabled by default - don't turn it off)
-- [mbstring](http://php.net/manual/en/mbstring.installation.php)
-- [mysqlnd](http://php.net/manual/en/mysqlnd.install.php)
-- xml (enabled by default - don't turn it off)
+- No anti-cheat bypass, HWID spoofing, or detection-evasion features are
+  included.
+- Email sending is optional; failed `mail()` calls are non-fatal.
+- Sessions use files locally and the `ci_sessions` table on Render so logins
+  survive container restarts.
