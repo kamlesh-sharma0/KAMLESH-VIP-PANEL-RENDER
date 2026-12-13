@@ -68,3 +68,8 @@ if ($kmDatabaseUrl !== '') {
 
     $conn = @mysqli_connect($kmHost, $kmUser, $kmPass, $kmName, $kmPort !== '' ? (int) $kmPort : null);
 }
+
+// Keep the handle reachable from every scope: conn.php is included from
+// multiple methods in the same request, but its require_once skips the
+// bootstrap the second time, which would otherwise leave $conn undefined.
+$GLOBALS['km_conn'] = $conn;
