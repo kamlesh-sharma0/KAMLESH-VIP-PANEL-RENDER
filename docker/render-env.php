@@ -26,6 +26,8 @@ $pass = $parts['pass'] ?? '';
 parse_str($parts['query'] ?? '', $query);
 $sslmode = $query['sslmode'] ?? 'require';
 
+$ciEnv = getenv('CI_ENVIRONMENT') ?: 'production';
+
 $baseUrl = getenv('RENDER_EXTERNAL_URL') ?: ('http://localhost:' . (getenv('PORT') ?: '10000'));
 $baseUrl = rtrim($baseUrl, '/') . '/';
 
@@ -34,7 +36,7 @@ $passDsn = str_replace(['\\', "'"], ['\\\\', "\\'"], $pass);
 $dsn = "host={$host} port={$port} dbname={$db} user={$user} password='{$passDsn}' sslmode={$sslmode} connect_timeout=10";
 
 $lines = [
-    'CI_ENVIRONMENT = production',
+    'CI_ENVIRONMENT = ' . $ciEnv,
     'app.baseURL = "' . $baseUrl . '"',
     "app.indexPage = ''",
     'app.forceGlobalSecureRequests = false',
