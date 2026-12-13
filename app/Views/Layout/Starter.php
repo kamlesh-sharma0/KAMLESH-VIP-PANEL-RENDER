@@ -27,7 +27,7 @@
 
     <?= link_tag('assets/css/natacode.css') ?>
     <?= link_tag('assets/css/sb-admin-2.min.css') ?>
-    <?= link_tag('assets/css/kamlesh-theme.css') ?>
+    <?= link_tag('assets/css/kamlesh-theme.css?v=20261213') ?>
     <link rel="icon" type="image/jpeg" href="<?= base_url('logo-kamlesh.jpg') ?>">
 
     <script src="https://code.jquery.com/jquery-3.6.0.js" integrity="sha256-H+K7U5CnXl1h5ywQfKtSj8PCmoN9aaq30gDh27Xc0jk=" crossorigin="anonymous"></script>

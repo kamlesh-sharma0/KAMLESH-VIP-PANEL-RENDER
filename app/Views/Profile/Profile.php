@@ -385,7 +385,7 @@ $rst = $user->username;
            window.location = ("<?= site_url('dashboard') ?>");
                        }
     </script>
-    <link rel="stylesheet" href="<?= base_url('assets/css/kamlesh-theme.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/kamlesh-theme.css?v=20261213') ?>">
     </head>
     <body>
 <div class="card">

@@ -225,6 +225,31 @@ html body .form-control:focus, html body .form-select:focus{
     box-shadow: 0 0 0 0.2rem rgba(255, 46, 77, 0.15) !important;
 }
 html body .form-control::placeholder{ color: #5E6675 !important; }
+/* Inputs nested inside a styled wrapper (the rounded-pill login/register
+   fields) do not inherit the dark-theme text colour, so typed words can turn
+   black on black. Force a readable colour for them as well. */
+html body .form-control input,
+html body .form-control textarea{
+    color: var(--km-text) !important;
+    -webkit-text-fill-color: var(--km-text) !important;
+    caret-color: var(--km-red) !important;
+    background-color: transparent !important;
+}
+html body .form-control input::placeholder,
+html body .form-control textarea::placeholder{
+    color: #5E6675 !important;
+    -webkit-text-fill-color: #5E6675 !important;
+    opacity: 1;
+}
+html body input:-webkit-autofill,
+html body input:-webkit-autofill:hover,
+html body input:-webkit-autofill:focus,
+html body textarea:-webkit-autofill{
+    -webkit-text-fill-color: var(--km-text) !important;
+    caret-color: var(--km-red) !important;
+    box-shadow: 0 0 0 1000px #07080D inset !important;
+    transition: background-color 9999s ease-in-out 0s;
+}
 html body .input-group-text{ background: #0B0D14 !important; color: var(--km-muted) !important; border-color: rgba(255, 255, 255, 0.12) !important; }
 html body .form-control.bg-light{ background-color: #07080D !important; }
 html body .bg-white{ background-color: var(--km-card) !important; }
