@@ -71,6 +71,13 @@ class TelegramBot
 
     public function handle(array $update): void
     {
+        $callback = $update['callback_query'] ?? null;
+        if (is_array($callback)) {
+            $this->handleCallback($callback);
+
+            return;
+        }
+
         $message = $update['message'] ?? null;
         if (! is_array($message)) {
             return;
@@ -110,16 +117,10 @@ class TelegramBot
         try {
             $this->ensureSchema();
 
-            if (! $this->isOwner()) {
-                $allowed = TelegramApi::envValue('TELEGRAM_ALLOWED_IDS');
-                if ($allowed !== '') {
-                    $ids = array_map('trim', explode(',', $allowed));
-                    if (! in_array($this->telegramId, $ids, true)) {
-                        $this->reply('⛔ This bot is private.');
+            if (! $this->isAllowed()) {
+                $this->reply('⛔ This bot is private.');
 
-                        return;
-                    }
-                }
+                return;
             }
 
             if ($this->text === '') {
@@ -144,6 +145,109 @@ class TelegramBot
             log_message('error', 'Telegram bot error: {message}', ['message' => $e->getMessage()]);
             $this->reply('⚠️ Something went wrong. Please try again in a moment.');
         }
+    }
+
+    /**
+     * Handle a tap on one of the inline menu buttons.
+     *
+     * Inline buttons keep the menu attached to one message instead of a
+     * persistent reply keyboard that covers the chat after the first tap.
+     */
+    private function handleCallback(array $callback): void
+    {
+        $message = $callback['message'] ?? [];
+        $from    = $callback['from'] ?? [];
+        $chat    = $message['chat'] ?? [];
+
+        $this->telegramId = (string) ($from['id'] ?? '');
+        $this->chatId     = $chat['id'] ?? $this->telegramId;
+        $this->firstName  = trim((string) ($from['first_name'] ?? ''));
+        $this->text       = '';
+        $this->replyTo    = null;
+
+        if ($this->telegramId === '') {
+            return;
+        }
+
+        $this->api->answerCallbackQuery((string) ($callback['id'] ?? ''));
+
+        if (($chat['type'] ?? '') !== 'private' || ! empty($from['is_bot'])) {
+            return;
+        }
+
+        try {
+            $this->ensureSchema();
+
+            if (! $this->isAllowed()) {
+                $this->reply('⛔ This bot is private.');
+
+                return;
+            }
+
+            $data = (string) ($callback['data'] ?? '');
+
+            switch ($data) {
+                case 'key':
+                    $this->generate([]);
+                    break;
+
+                case 'mykeys':
+                    $this->myKeys([]);
+                    break;
+
+                case 'balance':
+                    $this->balance();
+                    break;
+
+                case 'prices':
+                    $this->prices();
+                    break;
+
+                case 'owner':
+                    $this->ownerContact();
+                    break;
+
+                case 'link':
+                    $this->linkInfo();
+                    break;
+
+                case 'broadcast':
+                    if (! $this->isOwner()) {
+                        $this->reply('❌ Sirf owner broadcast kar sakta hai.');
+                        break;
+                    }
+
+                    $this->reply(
+                        "📢 <b>BROADCAST</b>\n\n"
+                        . "Is message ka reply karke apna message bhejo.\n"
+                        . "Wo sabhi linked users ko chala jayega.",
+                        ['reply_markup' => ['force_reply' => true, 'input_field_placeholder' => 'Broadcast message']]
+                    );
+                    break;
+
+                default:
+                    $this->help(false);
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Telegram callback error: {message}', ['message' => $e->getMessage()]);
+            $this->reply('⚠️ Something went wrong. Please try again in a moment.');
+        }
+    }
+
+    private function isAllowed(): bool
+    {
+        if ($this->isOwner()) {
+            return true;
+        }
+
+        $allowed = TelegramApi::envValue('TELEGRAM_ALLOWED_IDS');
+        if ($allowed === '') {
+            return true;
+        }
+
+        $ids = array_map('trim', explode(',', $allowed));
+
+        return in_array($this->telegramId, $ids, true);
     }
 
     /**
@@ -546,8 +650,15 @@ class TelegramBot
     private function help(bool $welcome = false): void
     {
         // The bot uses buttons; remove any old slash-command menu on /start.
-        if ($welcome && $this->isOwner()) {
+        if ($welcome) {
             $this->api->deleteMyCommands();
+
+            // Clear the old persistent reply keyboard once. The inline menu
+            // below replaces it, so buttons stay on one message instead of
+            // covering the bottom of every chat screen.
+            $this->api->sendMessage($this->chatId, '🔄 Menu update ho gaya.', [
+                'reply_markup' => ['remove_keyboard' => true],
+            ]);
         }
 
         $link = $this->getLink();
@@ -1369,21 +1480,27 @@ class TelegramBot
     private function keyboard(): array
     {
         $rows = [
-            [['text' => '🔑 Key banao'], ['text' => '📋 Meri Keys']],
-            [['text' => '💰 Balance'], ['text' => '💵 Rate List']],
-            [['text' => '👑 Owner'], ['text' => '❓ Help']],
+            [
+                ['text' => '🔑 Key banao', 'callback_data' => 'key'],
+                ['text' => '📋 Meri Keys', 'callback_data' => 'mykeys'],
+            ],
+            [
+                ['text' => '💰 Balance', 'callback_data' => 'balance'],
+                ['text' => '💵 Rate List', 'callback_data' => 'prices'],
+            ],
+            [
+                ['text' => '👑 Owner', 'callback_data' => 'owner'],
+                ['text' => '❓ Help', 'callback_data' => 'help'],
+            ],
         ];
 
         if ($this->isOwner()) {
-            $rows[] = [['text' => '📢 Broadcast']];
+            $rows[] = [['text' => '📢 Broadcast', 'callback_data' => 'broadcast']];
         }
 
         return [
             'reply_markup' => [
-                'keyboard'                 => $rows,
-                'resize_keyboard'          => true,
-                'is_persistent'            => true,
-                'input_field_placeholder'  => 'Message likho',
+                'inline_keyboard' => $rows,
             ],
         ];
     }

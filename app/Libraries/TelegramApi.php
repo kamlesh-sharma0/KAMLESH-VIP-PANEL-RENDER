@@ -141,9 +141,24 @@ class TelegramApi
         return $this->call('setWebhook', [
             'url'                  => $url,
             'secret_token'         => $secret,
-            'allowed_updates'      => ['message'],
+            'allowed_updates'      => ['message', 'callback_query'],
             'drop_pending_updates' => true,
             'max_connections'      => 20,
+        ]);
+    }
+
+    /**
+     * Stop the loading spinner on a pressed inline button.
+     */
+    public function answerCallbackQuery(string $id): array
+    {
+        if ($id === '') {
+            return ['ok' => false];
+        }
+
+        return $this->call('answerCallbackQuery', [
+            'callback_query_id' => $id,
+            'cache_time'        => 0,
         ]);
     }
 
