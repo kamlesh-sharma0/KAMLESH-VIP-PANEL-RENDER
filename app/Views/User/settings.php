@@ -368,16 +368,16 @@
                     <div class="tg-steps mb-3">
                         <div class="tg-step">
                             <span class="tg-step-num">1</span>
-                            <span>Telegram bot kholo aur <b>/start</b> bhejo — bot aapka <b>Chat ID</b> batayega.</span>
+                            <span>Neeche <b>Bot kholo</b> dabao aur Telegram me <b>Start</b> dabao — account khud link ho jayega.</span>
                         </div>
                         <div class="tg-step">
                             <span class="tg-step-num">2</span>
-                            <span>Wahi Chat ID neeche paste karke <b>Link</b> dabao. Bas!</span>
+                            <span>Ya apna <b>Chat ID</b> neeche daal kar <b>Link</b> dabao.</span>
                         </div>
                     </div>
 
-                    <a class="btn btn-submit tg-open-btn mb-4" href="https://t.me/<?= esc($tg_bot) ?>" target="_blank" rel="noopener">
-                        <i class="bi bi-telegram me-2"></i> Open @<?= esc($tg_bot) ?>
+                    <a class="btn btn-submit tg-open-btn mb-4" href="<?= site_url('telegram/auto') ?>">
+                        <i class="bi bi-telegram me-2"></i> Bot kholo (auto link)
                     </a>
 
                     <?= form_open() ?>

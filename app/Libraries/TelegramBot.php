@@ -88,16 +88,6 @@ class TelegramBot
             return;
         }
 
-        $allowed = TelegramApi::envValue('TELEGRAM_ALLOWED_IDS');
-        if ($allowed !== '') {
-            $ids = array_map('trim', explode(',', $allowed));
-            if (! in_array($this->telegramId, $ids, true)) {
-                $this->reply('⛔ This bot is private.');
-
-                return;
-            }
-        }
-
         try {
             $this->ensureSchema();
 
@@ -105,8 +95,18 @@ class TelegramBot
             // is missed, even when the sender never links a panel account.
             $this->notifyOwner($message, $from);
 
+            $allowed = TelegramApi::envValue('TELEGRAM_ALLOWED_IDS');
+            if ($allowed !== '') {
+                $ids = array_map('trim', explode(',', $allowed));
+                if (! in_array($this->telegramId, $ids, true)) {
+                    $this->reply('⛔ This bot is private.');
+
+                    return;
+                }
+            }
+
             if ($this->text === '') {
-                $this->reply('📎 Please send a text message, or type /help.');
+                $this->reply('📎 Text ya neeche ka button bhejo.');
 
                 return;
             }
@@ -175,7 +175,11 @@ class TelegramBot
 
         switch ($cmd) {
             case '/start':
-                $this->help(true);
+                if (! empty($args)) {
+                    $this->linkByCode((string) $args[0]);
+                } else {
+                    $this->help(true);
+                }
                 break;
 
             case '/help':
@@ -187,7 +191,11 @@ class TelegramBot
                 break;
 
             case '/link':
-                $this->linkInfo();
+                if (! empty($args)) {
+                    $this->linkByCode((string) $args[0]);
+                } else {
+                    $this->linkInfo();
+                }
                 break;
 
             case '/unlink':
@@ -224,9 +232,9 @@ class TelegramBot
 
             default:
                 $this->reply(
-                    "❓ <b>Unknown command</b>\n\n"
-                    . "Use /help or simply type what you need.\n"
-                    . "Example: <i>1 din ka key 10 logo ke liye</i>"
+                    "❓ <b>Samajh nahi aaya</b>\n\n"
+                    . "Neeche ke buttons use karo, ya seedha likho:\n"
+                    . "<i>1 din ka key 10 logo ke liye</i>"
                 );
         }
     }
@@ -276,7 +284,7 @@ class TelegramBot
         }
 
         if (preg_match('/\b(link|connect)\b/u', $lower)) {
-            $this->link([]);
+            $this->linkInfo();
 
             return;
         }
@@ -290,12 +298,11 @@ class TelegramBot
 
         if (preg_match('/\b(key|keys|license|licence|chahiye|chaiye|nikal|banao|bana|generate|create)\b/iu', $text)) {
             $this->reply(
-                "🔑 <b>KEY REQUEST</b>\n\n"
-                . "Bas ye do cheezein bata do:\n"
-                . "• Kitne din ka? (1 din, 7 din, 30 din...)\n"
-                . "• Kitne logo / devices ke liye?\n\n"
-                . "Example:\n<code>1 din ka key 10 logo ke liye</code>\n\n"
-                . "Ya command: <code>/key 24 10</code>"
+                "🔑 <b>KEY CHAHIYE?</b>\n\n"
+                . "Bas itna bata do:\n"
+                . "• Kitne din ka? (1 din, 7 din, 30 din)\n"
+                . "• Kitne logo ke liye?\n\n"
+                . "Example: <i>1 din ka key 10 logo ke liye</i>"
             );
 
             return;
@@ -303,8 +310,8 @@ class TelegramBot
 
         $this->reply(
             "👋 <b>Main aapki kaise madad kar sakta hoon?</b>\n\n"
-            . "Type: <i>1 din ka key 5 logo ke liye</i>\n"
-            . "Ya /help bhejo."
+            . "Seedha likho: <i>1 din ka key 5 logo ke liye</i>\n"
+            . "Ya neeche ke buttons use karo."
         );
     }
 
@@ -392,46 +399,23 @@ class TelegramBot
     {
         $link = $this->getLink();
         $who  = $link && $link->username
-            ? 'Linked as <b>' . $this->h($link->username) . '</b>'
-            : 'Not linked — panel <b>Settings</b> me apna Chat ID daalo.';
+            ? '✅ Linked account: <b>' . $this->h($link->username) . '</b>'
+            : '🔗 Account link nahi hai. Panel me Telegram logo tap karo aur apna Chat ID daalo.';
 
         $heading = $welcome
-            ? '👋 <b>WELCOME' . ($this->firstName !== '' ? ', ' . $this->h($this->firstName) : '') . '</b>'
-            : '🎮 <b>BGMI KEY MANAGEMENT</b>';
+            ? '👋 Welcome' . ($this->firstName !== '' ? ', ' . $this->h($this->firstName) : '') . '!'
+            : '❓ Madad';
 
-        $text = '⚡ <b>KAMLESH VIP PANEL</b> ⚡' . "\n"
-            . $this->divider . "\n"
-            . $heading . "\n\n"
-            . "BGMI keys manage karo seedha Telegram se — website kholne ki zaroorat nahi.\n\n"
-            . '👤 ' . $who . "\n"
-            . '🆔 Your Chat ID: <code>' . $this->h($this->telegramId) . '</code>' . "\n\n"
-            . $this->divider . "\n"
-            . "🔐 <b>ACCOUNT</b>\n\n"
-            . "<b>/link</b> — Chat ID &amp; linking help\n"
-            . "<b>/unlink</b> — Disconnect account\n"
-            . "<b>/balance</b> — Balance &amp; expiry\n\n"
-            . $this->divider . "\n"
-            . "🔑 <b>KEYS</b>\n\n"
-            . "<b>/key</b> 24 1 — 1 Day • 1 Device\n"
-            . "<b>/key</b> 72 5 2 — 3 Days • 5 Devices • 2 Keys\n"
-            . "<b>/mykeys</b> — Latest keys\n"
-            . "<b>/reset</b> KEY — Reset device slots\n"
-            . "<b>/delete</b> KEY — Delete a key\n\n"
-            . "✨ <b>SMART MODE</b>\n"
-            . "<i>1 din ka key 10 logo ke liye</i>\n"
-            . "Bas apni bhasha me likho — bot samajh jayega.\n\n"
-            . $this->divider . "\n"
-            . "📊 <b>INFO</b>\n\n"
-            . "<b>/prices</b> — Price list\n"
-            . "<b>/stats</b> — Panel statistics\n"
-            . "<b>/help</b> — This menu\n\n"
-            . $this->divider . "\n"
-            . "🛡 <b>SECURITY</b>\n"
-            . "• Kabhi apna website password mat share karo.\n"
-            . "• Chat ID sirf panel Settings me daalo.\n\n"
-            . $this->divider . "\n"
-            . "👑 <b>Owner:</b> @KAMLESHMODZZ\n"
-            . "⚡ <b>KAMLESH VIP PANEL</b> • Fast &amp; Secure";
+        $text = $heading . "\n\n"
+            . 'Aapka Chat ID: <code>' . $this->h($this->telegramId) . "</code>\n"
+            . $who . "\n\n"
+            . "Neeche ke buttons dabao:\n"
+            . "🔑 Key banao — nayi key\n"
+            . "📋 Meri Keys — purani keys\n"
+            . "💰 Balance — balance aur expiry\n"
+            . "💵 Rate List — price list\n"
+            . "👑 Owner — recharge ya help\n\n"
+            . "Ya seedha likho: <i>1 din ka key 10 logo ke liye</i>";
 
         $this->reply($text, $this->keyboard());
     }
@@ -479,27 +463,102 @@ class TelegramBot
         $link        = $this->getLink();
 
         $lines = [
-            '🔗 <b>LINK YOUR ACCOUNT</b>',
-            $this->divider,
-            'Your Chat ID: <code>' . $this->h($this->telegramId) . '</code>',
-            '<i>Tap the number to copy it.</i>',
+            '🔗 <b>ACCOUNT LINK</b>',
+            '',
+            'Aapka Chat ID: <code>' . $this->h($this->telegramId) . '</code>',
+            '<i>Number tap karke copy karo.</i>',
             '',
         ];
 
         if ($link && ! empty($link->username)) {
-            $lines[] = '✅ Already linked to <b>' . $this->h($link->username) . '</b>.';
-            $lines[] = '';
+            $lines[] = '✅ Ye chat pehle se linked hai: <b>' . $this->h($link->username) . '</b>';
+        } else {
+            $lines[] = 'Panel kholo → Telegram logo tap karo → Chat ID daalo → Link dabao.';
+            $lines[] = 'Bas, uske baad bot kaam karega.';
         }
 
-        $lines[] = '1️⃣ Website kholo → <b>Settings</b>';
-        $lines[] = '2️⃣ <b>Telegram Bot</b> card me ye Chat ID paste karo';
-        $lines[] = '3️⃣ <b>Link</b> dabao — bas!';
         $lines[] = '';
-        $lines[] = '🔒 Koi code ya password nahi chahiye.';
         $lines[] = 'Bot: @' . $this->h($botUsername);
         $lines[] = '👑 @KAMLESHMODZZ';
 
         $this->reply(implode("\n", $lines), $this->keyboard());
+    }
+
+    /**
+     * Link this chat to a panel account using a one-time code from the panel.
+     * The panel opens t.me/<bot>?start=CODE so the user only taps Start.
+     */
+    private function linkByCode(string $code): void
+    {
+        $code = strtoupper(trim($code));
+
+        if (! preg_match('/^[A-Z0-9]{4,12}$/', $code)) {
+            $this->reply("❌ Link code galat hai.\n\nPanel me Telegram logo tap karke dobara try karo.");
+
+            return;
+        }
+
+        $row = $this->db->table('telegram_link_codes')->where('code', $code)->get()->getRow();
+        if (! $row || empty($row->expires_at) || strtotime((string) $row->expires_at) <= time()) {
+            if ($row) {
+                $this->db->table('telegram_link_codes')->where('code', $code)->delete();
+            }
+            $this->reply("❌ Code expire ho gaya.\n\nPanel me Telegram logo tap karke naya code banao.");
+
+            return;
+        }
+
+        $user = $this->db->table('users')->where('id_users', (int) $row->id_users)->get()->getRow();
+        if (! $user || (int) $user->status !== 1) {
+            $this->db->table('telegram_link_codes')->where('code', $code)->delete();
+            $this->reply('❌ Ye account active nahi hai.');
+
+            return;
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $db  = $this->db;
+
+        $db->transBegin();
+
+        try {
+            $db->table('telegram_links')->where('telegram_id', $this->telegramId)->delete();
+            $db->table('telegram_links')->where('id_users', (int) $user->id_users)->delete();
+
+            $db->table('telegram_links')->insert([
+                'telegram_id'  => $this->telegramId,
+                'id_users'     => (int) $user->id_users,
+                'username'     => (string) $user->username,
+                'linked_at'    => $now,
+                'fail_count'   => 0,
+                'last_fail_at' => null,
+                'last_text'    => null,
+                'created_at'   => $now,
+                'updated_at'   => $now,
+            ]);
+
+            $db->table('telegram_link_codes')->where('id_users', (int) $user->id_users)->delete();
+
+            if (! $db->transStatus()) {
+                throw new \RuntimeException('Telegram link transaction failed');
+            }
+
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Telegram link failed: {message}', ['message' => $e->getMessage()]);
+            $this->reply('❌ Link save nahi hua. Panel se dobara try karo.');
+
+            return;
+        }
+
+        $this->reply(
+            "✅ <b>ACCOUNT LINKED</b>\n\n"
+            . '👤 ' . $this->h($user->username) . "\n\n"
+            . "Ab seedha likho: <i>1 din ka key 10 logo ke liye</i>\n"
+            . "Ya neeche ke buttons use karo.",
+            $this->keyboard()
+        );
     }
 
     private function unlink(): void
@@ -512,7 +571,7 @@ class TelegramBot
         }
 
         $this->db->table('telegram_links')->where('telegram_id', $this->telegramId)->delete();
-        $this->reply("✅ <b>Account unlinked.</b>\n\nPanel <b>Settings</b> me Chat ID daal kar dobara link karo.\nApna Chat ID dekhne ke liye /link bhejo.");
+        $this->reply("✅ Account unlinked.\n\nPanel me Telegram logo tap karke apna Chat ID dobara link karo.");
     }
 
     private function whoami(): void
@@ -1068,9 +1127,9 @@ class TelegramBot
         $link = $this->getLink();
         if (! $link || empty($link->id_users)) {
             $this->reply(
-                "🔗 <b>NO ACCOUNT LINKED</b>\n\n"
-                . "Website <b>Settings</b> page me <b>Telegram Bot</b> card kholo aur apna Chat ID daalo.\n"
-                . "Apna Chat ID dekhne ke liye /link bhejo.\n\n"
+                "🔗 <b>ACCOUNT LINK NAHI HAI</b>\n\n"
+                . "Panel kholo → Telegram logo tap karo → apna Chat ID daalo → Link dabao.\n"
+                . "Uske baad yahan se key bana sakte ho.\n\n"
                 . "👑 @KAMLESHMODZZ"
             );
 
@@ -1079,7 +1138,7 @@ class TelegramBot
 
         $user = $this->db->table('users')->where('id_users', (int) $link->id_users)->get()->getRow();
         if (! $user) {
-            $this->reply('❌ Linked account no longer exists. Use /unlink then /link again.');
+            $this->reply('❌ Linked account ab nahi hai. Panel se dobara link karo.');
 
             return null;
         }
@@ -1171,13 +1230,13 @@ class TelegramBot
         return [
             'reply_markup' => [
                 'keyboard' => [
-                    [['text' => '⚡ 1 Din • 1 Device'], ['text' => '📋 My Keys']],
-                    [['text' => '💰 Balance'], ['text' => '💵 Price List']],
+                    [['text' => '🔑 Key banao'], ['text' => '📋 Meri Keys']],
+                    [['text' => '💰 Balance'], ['text' => '💵 Rate List']],
                     [['text' => '👑 Owner'], ['text' => '❓ Help']],
                 ],
                 'resize_keyboard'          => true,
                 'is_persistent'            => true,
-                'input_field_placeholder'  => 'Type: 1 din ka key 10 logo ke liye',
+                'input_field_placeholder'  => 'Likho: 1 din ka key 10 logo ke liye',
             ],
         ];
     }

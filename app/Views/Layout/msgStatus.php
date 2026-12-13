@@ -160,7 +160,7 @@
         <div class="custom-alert custom-alert-info animate__animated animate__fadeInDown">
             <div class="alert-content">
                 <i class="bi bi-info-circle-fill alert-icon"></i>
-                <div class="alert-message">Welcome to KAMLESH</div>
+                <div class="alert-message">Welcome! Login karke apna panel kholein.</div>
                 <button type="button" class="alert-close" onclick="this.parentElement.parentElement.style.display='none'">
                     <i class="bi bi-x"></i>
                 </button>

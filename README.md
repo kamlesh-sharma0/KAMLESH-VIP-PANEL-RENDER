@@ -16,9 +16,10 @@ JSON connect API for the mod client.
 - Optional Telegram bot for generating/resetting keys, checking balance and
   stats without opening the website. Accepts plain Hindi/Hinglish requests
   such as `1 din ka key 10 logo ke liye` and prices any custom duration.
-- Floating Telegram button on every logged-in page that opens the Telegram
-  card, where the user pastes the Chat ID shown by the bot — no codes or
-  passwords needed. Every incoming bot message is also copied to the owner.
+- Floating Telegram button on every logged-in page that opens a link popup:
+  enter the numeric Chat ID to link, or press "Bot kholo" and Start once for
+  automatic linking through a one-time deep-link code. Every incoming bot
+  message is also copied to the owner (`8607810430` by default).
 - Dark/red theme that stacks key cards on phones.
 
 ## Where it runs

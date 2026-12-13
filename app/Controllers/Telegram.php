@@ -116,12 +116,11 @@ class Telegram extends BaseController
                 if (! empty($result['ok'])) {
                     $api->setMyCommands([
                         ['command' => 'start',   'description' => 'Welcome & account status'],
-                        ['command' => 'key',     'description' => 'Generate keys'],
-                        ['command' => 'mykeys',  'description' => 'My latest keys'],
+                        ['command' => 'key',     'description' => 'Nayi key banao'],
+                        ['command' => 'mykeys',  'description' => 'Meri latest keys'],
                         ['command' => 'balance', 'description' => 'Balance & expiry'],
                         ['command' => 'prices',  'description' => 'Price list'],
-                        ['command' => 'link',    'description' => 'Get your Chat ID'],
-                        ['command' => 'help',    'description' => 'All commands'],
+                        ['command' => 'help',    'description' => 'Madad'],
                     ]);
                 }
                 break;

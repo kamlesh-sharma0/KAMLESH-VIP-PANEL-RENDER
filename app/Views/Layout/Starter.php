@@ -253,6 +253,37 @@
 			.km-tg-fab i{ font-size: 1.5rem; }
 			.km-tg-tip{ display: none; }
 		}
+		/* Telegram link popup */
+		.km-tg-modal{
+			background: linear-gradient(160deg, #12141f, #0b0d15);
+			border: 1px solid rgba(41, 169, 235, 0.35);
+			border-radius: 16px;
+			color: #F8FAFC;
+		}
+		.km-tg-modal .modal-header{ border-bottom: 1px solid rgba(255,255,255,0.08); }
+		.km-tg-modal .modal-footer{ border-top: 1px solid rgba(255,255,255,0.08); }
+		.km-tg-modal .modal-title{ font-weight: 700; }
+		.km-tg-modal p, .km-tg-modal .small{ color: #c9d0dc; }
+		.km-tg-modal .form-control{
+			background: rgba(6, 8, 14, 0.85);
+			border: 1px solid rgba(41, 169, 235, 0.35);
+			color: #F8FAFC;
+			text-align: center;
+			font-weight: 600;
+			letter-spacing: 1px;
+		}
+		.km-tg-modal .form-control::placeholder{ color: #7C8494; font-weight: 400; letter-spacing: 0; }
+		.km-tg-modal .form-control:focus{
+			border-color: rgba(41, 169, 235, 0.8);
+			box-shadow: 0 0 0 0.2rem rgba(41, 169, 235, 0.15);
+		}
+		.km-tg-btn{
+			background: linear-gradient(135deg, #29A9EB, #1477A8);
+			border: none;
+			color: #fff;
+			font-weight: 600;
+		}
+		.km-tg-btn:hover{ color: #fff; filter: brightness(1.08); }
 		</style>
     
 </head>
@@ -356,10 +387,51 @@
         </div>
     </main>
     <?php if (session()->get('userid')): ?>
-    <a href="<?= site_url('settings') ?>?tg=1#telegram" class="km-tg-fab" aria-label="Link Telegram bot" title="Link Telegram bot">
+    <?php $kmTgMsg = session()->getFlashdata('tg_msg'); ?>
+    <button type="button" class="km-tg-fab border-0" data-bs-toggle="modal" data-bs-target="#kmTgModal" aria-label="Link Telegram bot" title="Link Telegram bot">
         <i class="bi bi-telegram"></i>
         <span class="km-tg-tip">Link Telegram</span>
-    </a>
+    </button>
+
+    <div class="modal fade" id="kmTgModal" tabindex="-1" aria-labelledby="kmTgModalLabel" aria-hidden="true"<?= $kmTgMsg ? ' data-autoshow="1"' : '' ?>>
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content km-tg-modal">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="kmTgModalLabel"><i class="bi bi-telegram me-2"></i>Telegram Bot</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">Apna Telegram Chat ID daalo aur Link dabao. Uske baad bot kaam karega.</p>
+
+                    <?php if ($kmTgMsg): ?>
+                        <div class="alert alert-<?= esc(session()->getFlashdata('tg_msg_type') ?: 'info') ?> py-2 mb-3" role="alert">
+                            <?= esc($kmTgMsg) ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <form action="<?= site_url('settings') ?>" method="post" class="km-tg-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="telegram_chat_form" value="1">
+                        <div class="input-group mb-3">
+                            <input type="text" name="telegram_chat_id" id="km_tg_chat_id" class="form-control"
+                                   inputmode="numeric" pattern="[0-9]*" maxlength="20" autocomplete="off"
+                                   placeholder="Chat ID (sirf numbers)" required>
+                        </div>
+                        <button type="submit" class="btn km-tg-btn w-100">
+                            <i class="bi bi-link-45deg me-1"></i> Link karo
+                        </button>
+                    </form>
+
+                    <p class="small text-center my-3 mb-2">ya</p>
+
+                    <a class="btn km-tg-btn w-100" href="<?= site_url('telegram/auto') ?>">
+                        <i class="bi bi-telegram me-1"></i> Bot kholo aur Start dabao
+                    </a>
+                    <p class="small mt-3 mb-0">Chat ID nahi pata? Upar wala button dabao — bot khud link ho jayega.</p>
+                </div>
+            </div>
+        </div>
+    </div>
     <?php endif; ?>
     <footer class="fixed-bottom py-3">
         <div class="container d-flex justify-content-between align-items-center">
@@ -372,6 +444,14 @@
         </div>
     </footer>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM" crossorigin="anonymous"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var tgModal = document.getElementById('kmTgModal');
+            if (tgModal && tgModal.dataset.autoshow === '1') {
+                new bootstrap.Modal(tgModal).show();
+            }
+        });
+    </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/limonte-sweetalert2/11.1.0/sweetalert2.all.min.js" integrity="sha512-0UUEaq/z58JSHpPgPv8bvdhHFRswZzxJUT9y+Kld5janc9EWgGEVGfWV1hXvIvAJ8MmsR5d4XV9lsuA90xXqUQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
     <?= script_tag('assets/js/natacode.js') ?>
