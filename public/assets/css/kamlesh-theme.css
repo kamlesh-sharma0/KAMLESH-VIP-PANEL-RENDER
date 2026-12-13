@@ -1,0 +1,341 @@
+/* ============================================================
+   KAMLESH VIP PANEL — TRX loader theme (obsidian + red)
+   Loaded last so it can override the panel's older blue/cyan UI.
+   ============================================================ */
+
+:root{
+    --km-bg: #05060A;
+    --km-bg2: #0B0D15;
+    --km-card: #0B0D14;
+    --km-card2: #12151D;
+    --km-line: rgba(255, 255, 255, 0.08);
+    --km-red: #FF2E4D;
+    --km-red2: #FF4D5E;
+    --km-red3: #C81E39;
+    --km-green: #34D399;
+    --km-text: #F8FAFC;
+    --km-muted: #8C93A3;
+}
+
+/* ---------- page background ---------- */
+html body{
+    background-color: var(--km-bg) !important;
+    background-image:
+        radial-gradient(900px 520px at 88% 3%, rgba(255, 46, 77, 0.20), transparent 60%),
+        radial-gradient(820px 560px at 4% 97%, rgba(185, 28, 28, 0.18), transparent 60%),
+        linear-gradient(180deg, #0B0D15 0%, #070810 55%, #030409 100%) !important;
+    background-attachment: fixed !important;
+    background-size: auto !important;
+    color: var(--km-text) !important;
+    animation: none !important;
+    font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+}
+
+/* ---------- animated background layer ---------- */
+.km-bg{
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+.km-bg .km-orb{
+    position: absolute;
+    border-radius: 50%;
+    opacity: .55;
+    mix-blend-mode: screen;
+    will-change: transform;
+}
+.km-orb-1{
+    width: 48vmax;
+    height: 48vmax;
+    top: -16vmax;
+    left: -12vmax;
+    background: radial-gradient(circle at 40% 40%, rgba(255, 46, 77, 0.55), rgba(255, 46, 77, 0) 68%);
+    animation: kmFloat1 10s ease-in-out infinite alternate;
+}
+.km-orb-2{
+    width: 42vmax;
+    height: 42vmax;
+    top: 28%;
+    right: -16vmax;
+    background: radial-gradient(circle at 45% 45%, rgba(255, 77, 94, 0.45), rgba(255, 77, 94, 0) 68%);
+    animation: kmFloat2 13s ease-in-out infinite alternate;
+}
+.km-orb-3{
+    width: 38vmax;
+    height: 38vmax;
+    bottom: -18vmax;
+    left: 32%;
+    background: radial-gradient(circle at 50% 50%, rgba(200, 30, 57, 0.50), rgba(200, 30, 57, 0) 68%);
+    animation: kmFloat3 15s ease-in-out infinite alternate;
+}
+.km-grid{
+    position: absolute;
+    inset: -64px;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    background-size: 64px 64px, 64px 64px;
+    opacity: .30;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 40%, #000 10%, transparent 78%);
+    mask-image: radial-gradient(ellipse at 50% 40%, #000 10%, transparent 78%);
+    animation: kmGridMove 8s linear infinite;
+}
+@keyframes kmGridMove{
+    from { transform: translate3d(0, 0, 0); }
+    to   { transform: translate3d(64px, 64px, 0); }
+}
+@keyframes kmFloat1{
+    0%   { transform: translate3d(0, 0, 0) scale(1); }
+    100% { transform: translate3d(16vmax, 12vmax, 0) scale(1.25); }
+}
+@keyframes kmFloat2{
+    0%   { transform: translate3d(0, 0, 0) scale(1.1); }
+    100% { transform: translate3d(-14vmax, -10vmax, 0) scale(.9); }
+}
+@keyframes kmFloat3{
+    0%   { transform: translate3d(0, 0, 0) scale(.95); }
+    100% { transform: translate3d(12vmax, -14vmax, 0) scale(1.2); }
+}
+@media (prefers-reduced-motion: reduce){
+    .km-bg .km-orb, .km-bg .km-grid{ animation: none !important; }
+}
+main{ position: relative; z-index: 1; }
+html body::before{ display: none !important; }
+
+/* ---------- text ---------- */
+html body h1, html body h2, html body h3, html body h4, html body h5, html body h6,
+html body .text-dark, html body .text-black, html body .card-title,
+html body .modal-title, html body label, html body .form-label,
+html body strong, html body b{ color: var(--km-text) !important; }
+html body .text-muted, html body small.text-muted, html body .text-secondary{ color: var(--km-muted) !important; }
+html body .text-primary{ color: var(--km-red2) !important; }
+html body .text-info{ color: var(--km-red2) !important; }
+html body .text-success{ color: var(--km-green) !important; }
+html body a{ color: var(--km-red2); }
+html body a:hover{ color: #fff; }
+
+/* ---------- navbar ---------- */
+html body .custom-navbar{
+    background: rgba(5, 6, 10, 0.88) !important;
+    background-image: none !important;
+    border-bottom: 1px solid rgba(255, 46, 77, 0.35) !important;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.55), 0 0 24px rgba(255, 46, 77, 0.12) !important;
+    animation: none !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+html body .custom-navbar .navbar-brand,
+html body .custom-navbar .navbar-brand span{ color: #fff !important; }
+html body .custom-navbar .navbar-brand img{
+    border-radius: 12px !important;
+    border: 1px solid rgba(255, 46, 77, 0.5) !important;
+    box-shadow: 0 0 18px rgba(255, 46, 77, 0.45) !important;
+}
+html body .custom-navbar .nav-link{
+    color: rgba(248, 250, 252, 0.85) !important;
+    border-radius: 10px;
+    animation: none !important;
+}
+html body .custom-navbar .nav-link:hover,
+html body .custom-navbar .nav-link:focus{ color: #fff !important; background: rgba(255, 46, 77, 0.16) !important; }
+html body .custom-navbar .navbar-toggler{ background: rgba(255, 46, 77, 0.12) !important; border-color: rgba(255, 46, 77, 0.35) !important; }
+html body .custom-navbar .navbar-toggler-icon{
+    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath stroke='%23F8FAFC' stroke-width='2' stroke-linecap='round' d='M4 7h22M4 15h22M4 23h22'/%3E%3C/svg%3E") !important;
+}
+html body .bi-person-circle{ animation: none !important; color: var(--km-red2) !important; }
+html body .custom-navbar .nav-link{ border-bottom-color: transparent !important; }
+
+/* ---------- dropdowns ---------- */
+html body .dropdown-menu{
+    background: #0B0D14 !important;
+    border: 1px solid rgba(255, 46, 77, 0.22) !important;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6) !important;
+}
+html body .dropdown-item{ color: var(--km-text) !important; }
+html body .dropdown-item:hover, html body .dropdown-item:focus{ background: rgba(255, 46, 77, 0.15) !important; color: #fff !important; }
+html body .dropdown-divider{ border-color: var(--km-line) !important; }
+html body .dropdown-header{ color: var(--km-muted) !important; }
+
+/* ---------- cards / panels ---------- */
+html body .card, html body .admin-card, html body .settings-card,
+html body .dashboard-header, html body .search-wrapper,
+html body .modal-content, html body .list-group-item,
+html body .accordion-item, html body .offcanvas{
+    background-color: var(--km-card) !important;
+    background-image: none !important;
+    color: var(--km-text) !important;
+    border: 1px solid var(--km-line) !important;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45) !important;
+}
+html body .card, html body .admin-card, html body .settings-card{ border-radius: 16px; }
+html body .card-header{
+    background-color: var(--km-card2) !important;
+    background-image: linear-gradient(135deg, rgba(255, 46, 77, 0.12), rgba(11, 13, 20, 0) 60%) !important;
+    color: #fff !important;
+    border-bottom: 1px solid rgba(255, 46, 77, 0.22) !important;
+}
+html body .card-body{ background: transparent !important; color: var(--km-text) !important; }
+html body .card-footer{ background: rgba(255, 255, 255, 0.02) !important; border-top: 1px solid var(--km-line) !important; color: var(--km-muted) !important; }
+html body .admin-card .card-header,
+html body .settings-card .card-header,
+html body .card .card-header,
+html body .card-body.text-dark.h5{
+    background-color: var(--km-card2) !important;
+    background-image: linear-gradient(135deg, rgba(255, 46, 77, 0.14), rgba(11, 13, 20, 0) 60%) !important;
+    color: #fff !important;
+    border-bottom: 1px solid rgba(255, 46, 77, 0.22) !important;
+}
+
+/* ---------- dashboard ---------- */
+html body .dashboard-header{
+    background-image: linear-gradient(135deg, #160A10 0%, #0B0D14 55%, #12070C 100%) !important;
+    background-color: #0B0D14 !important;
+    border: 1px solid rgba(255, 46, 77, 0.22) !important;
+}
+html body .dashboard-title{ color: #fff !important; }
+html body #exp{ color: var(--km-red2) !important; text-shadow: 0 0 18px rgba(255, 46, 77, 0.45) !important; }
+html body .user-avatar{ border-color: rgba(255, 46, 77, 0.55) !important; }
+
+html body .stat-card{
+    background-color: #0B0D14 !important;
+    background-image: linear-gradient(145deg, #12151D 0%, #0B0D14 60%, #12070C 100%) !important;
+    border: 1px solid rgba(255, 46, 77, 0.20) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45) !important;
+}
+html body .bg-gradient-primary, html body .bg-gradient-info{ background-image: linear-gradient(135deg, #FF2E4D, #8E1226) !important; }
+html body .bg-gradient-success{ background-image: linear-gradient(135deg, #34D399, #0F7A5A) !important; }
+html body .bg-gradient-warning{ background-image: linear-gradient(135deg, #F6C23E, #A9761D) !important; }
+html body .bg-gradient-danger{ background-image: linear-gradient(135deg, #FF2E4D, #8E1226) !important; }
+
+/* ---------- forms ---------- */
+html body input.form-control, html body select.form-control, html body textarea.form-control,
+html body .form-select, html body .form-control,
+html body .dataTables_wrapper select, html body .dataTables_wrapper input{
+    background-color: #07080D !important;
+    color: var(--km-text) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: none !important;
+}
+html body .form-control:focus, html body .form-select:focus{
+    background-color: #07080D !important;
+    color: var(--km-text) !important;
+    border-color: rgba(255, 46, 77, 0.65) !important;
+    box-shadow: 0 0 0 0.2rem rgba(255, 46, 77, 0.15) !important;
+}
+html body .form-control::placeholder{ color: #5E6675 !important; }
+html body .input-group-text{ background: #0B0D14 !important; color: var(--km-muted) !important; border-color: rgba(255, 255, 255, 0.12) !important; }
+html body .form-control.bg-light{ background-color: #07080D !important; }
+html body .bg-white{ background-color: var(--km-card) !important; }
+html body .bg-light{ background-color: #07080D !important; }
+html body .form-check-input{ background-color: #07080D; border-color: rgba(255, 255, 255, 0.2); }
+html body .form-check-input:checked{ background-color: var(--km-red); border-color: var(--km-red); }
+html body input:checked + .slider{ background-color: var(--km-red) !important; }
+html body img.rounded-circle{ border-color: rgba(255, 46, 77, 0.55) !important; }
+
+/* ---------- tables ---------- */
+html body .table{ color: var(--km-text) !important; border-color: var(--km-line) !important; }
+html body .table > :not(caption) > * > *{
+    background-color: transparent !important;
+    color: inherit !important;
+    border-color: var(--km-line) !important;
+    box-shadow: none !important;
+}
+html body .table thead th{ color: var(--km-muted) !important; border-color: rgba(255, 46, 77, 0.25) !important; }
+html body .table-hover > tbody > tr:hover > *{ background-color: rgba(255, 46, 77, 0.08) !important; color: #fff !important; }
+html body .table-striped > tbody > tr:nth-of-type(odd) > *{ background-color: rgba(255, 255, 255, 0.02) !important; color: var(--km-text) !important; }
+
+html body .admin-table{ color: var(--km-text) !important; }
+html body .admin-table thead th{
+    background: rgba(255, 46, 77, 0.10) !important;
+    color: var(--km-red2) !important;
+    border: none !important;
+}
+html body .admin-table tbody tr{
+    background: var(--km-card) !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35) !important;
+}
+html body .admin-table tbody td{ color: var(--km-text) !important; border: none !important; }
+
+/* ---------- buttons ---------- */
+html body .btn-primary, html body .btn-admin, html body .btn-admin-primary, html body .button-85{
+    background-color: var(--km-red) !important;
+    background-image: linear-gradient(135deg, var(--km-red), var(--km-red3)) !important;
+    border-color: rgba(255, 46, 77, 0.6) !important;
+    color: #fff !important;
+    box-shadow: 0 8px 22px rgba(255, 46, 77, 0.22) !important;
+}
+html body .btn-outline-dark{ color: var(--km-text) !important; border-color: rgba(255, 255, 255, 0.28) !important; }
+html body .btn-outline-dark:hover{ background: rgba(255, 46, 77, 0.18) !important; color: #fff !important; border-color: rgba(255, 46, 77, 0.5) !important; }
+html body .btn-success{ background-image: linear-gradient(135deg, #34D399, #0F7A5A) !important; border-color: transparent !important; color: #04120D !important; }
+html body .btn-danger{ background-image: linear-gradient(135deg, #FF2E4D, #8E1226) !important; border-color: transparent !important; }
+html body button[type="submit"]{
+    background-color: var(--km-red) !important;
+    background-image: linear-gradient(135deg, var(--km-red), var(--km-red3)) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+    box-shadow: 0 8px 22px rgba(255, 46, 77, 0.22) !important;
+}
+
+/* ---------- badges & utilities ---------- */
+html body .badge.bg-light{ background-color: #12151D !important; color: var(--km-text) !important; }
+html body .badge.bg-primary, html body .bg-primary{ background-color: var(--km-red) !important; }
+html body .badge.bg-info, html body .bg-info{ background-color: #FF4D5E !important; color: #fff !important; }
+html body .badge.bg-success, html body .bg-success{ background-color: #1F9D75 !important; }
+html body .badge.bg-warning, html body .bg-warning{ color: #1A1203 !important; }
+
+/* ---------- pagination / datatables ---------- */
+html body .page-link{ background: #0B0D14 !important; color: var(--km-text) !important; border-color: var(--km-line) !important; }
+html body .page-item.active .page-link{ background: var(--km-red) !important; border-color: var(--km-red) !important; color: #fff !important; }
+html body .dataTables_wrapper .dataTables_paginate .paginate_button{ color: var(--km-text) !important; background: transparent !important; border: 1px solid transparent !important; }
+html body .dataTables_wrapper .dataTables_paginate .paginate_button.current,
+html body .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover{
+    background: linear-gradient(135deg, var(--km-red), var(--km-red3)) !important;
+    color: #fff !important;
+    border: none !important;
+}
+html body .dataTables_wrapper .dataTables_paginate .paginate_button:hover{ background: rgba(255, 46, 77, 0.12) !important; color: #fff !important; }
+html body .dataTables_wrapper .dataTables_info,
+html body .dataTables_wrapper .dataTables_length,
+html body .dataTables_wrapper .dataTables_filter{ color: var(--km-muted) !important; }
+
+/* ---------- alerts / modals ---------- */
+html body .alert{ background-color: var(--km-card) !important; color: var(--km-text) !important; border-color: var(--km-line) !important; }
+html body .custom-alert-danger{ color: #FF6B7A !important; }
+html body .custom-alert-success{ color: #4ADE80 !important; }
+html body .custom-alert-warning{ color: #F6C23E !important; }
+html body .custom-alert-info{ color: #FF6B7A !important; }
+html body .custom-alert-secondary{ color: var(--km-muted) !important; }
+html body .modal-header, html body .modal-footer{ border-color: var(--km-line) !important; }
+html body .btn-close{ filter: invert(1) grayscale(1) brightness(2); }
+
+/* ---------- footer ---------- */
+html body footer{
+    background-color: rgba(5, 6, 10, 0.92) !important;
+    background-image: none !important;
+    border-top: 1px solid rgba(255, 46, 77, 0.28) !important;
+    color: var(--km-text) !important;
+    animation: none !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+html body footer small{ color: var(--km-muted) !important; }
+
+/* ---------- login / register ---------- */
+html body .logo-container img{
+    border: 2px solid rgba(255, 46, 77, 0.55) !important;
+    box-shadow: 0 0 35px rgba(255, 46, 77, 0.35) !important;
+}
+html body .login-background{ background-image: none !important; }
+html body .card.rounded-4{
+    background: rgba(11, 13, 20, 0.94) !important;
+    border: 1px solid rgba(255, 46, 77, 0.22) !important;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* ---------- scrollbar ---------- */
+html body::-webkit-scrollbar{ width: 10px; }
+html body::-webkit-scrollbar-track{ background: #05060A; }
+html body::-webkit-scrollbar-thumb{ background: #2A2D36; border-radius: 10px; }
+html body::-webkit-scrollbar-thumb:hover{ background: var(--km-red); }

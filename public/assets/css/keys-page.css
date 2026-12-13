@@ -1,0 +1,208 @@
+/* ===== KAMLESH VIP PANEL — Keys page (dark/red, mobile-first) ===== */
+html body{
+  color:#F8FAFC !important;
+  min-height: 100vh;
+  font-family: 'Poppins', sans-serif;
+}
+
+/* header band */
+html body .keys-header{
+  background-color:#0B0D14 !important;
+  background-image:
+    radial-gradient(700px 240px at 92% 0%, rgba(255,46,77,.22), transparent 60%),
+    linear-gradient(135deg, #1A0A10 0%, #0B0D14 60%, #12070C 100%) !important;
+  color:#fff !important;
+  padding:18px 0;
+  border-radius:0 0 20px 20px;
+  margin-bottom:22px;
+  border-bottom:1px solid rgba(255,46,77,.28);
+  box-shadow:0 10px 30px rgba(0,0,0,.5) !important;
+}
+html body .keys-title{ font-weight:700; margin-bottom:4px; color:#fff !important; }
+html body .keys-subtitle{ color:#8C93A3 !important; font-weight:300; margin-bottom:0; }
+
+/* cards */
+html body .card{
+  background:#0B0D14 !important;
+  border:1px solid rgba(255,255,255,.08) !important;
+  border-radius:16px;
+  box-shadow:0 10px 30px rgba(0,0,0,.45) !important;
+}
+html body .card-body{ padding:20px !important; background:transparent !important; }
+html body .card-header,
+html body .card-body.text-dark.h5{
+  background-color:#12151D !important;
+  background-image:linear-gradient(135deg, rgba(255,46,77,.14), rgba(11,13,20,0) 65%) !important;
+  color:#fff !important;
+  border-bottom:1px solid rgba(255,46,77,.22) !important;
+  padding:18px !important;
+  border-radius:15px 15px 0 0 !important;
+}
+
+/* buttons */
+html body .btn{
+  transition:all .25s ease;
+  border-radius:50px;
+  font-weight:500;
+  font-size:13px;
+  padding:8px 15px;
+}
+html body .btn-primary{
+  background-color:#FF2E4D !important;
+  background-image:linear-gradient(135deg,#FF2E4D,#C81E39) !important;
+  border:none !important;
+  color:#fff !important;
+  box-shadow:0 6px 18px rgba(255,46,77,.25) !important;
+}
+html body .btn-primary:hover{ transform:translateY(-2px); }
+html body .btn-outline-dark{
+  color:#F8FAFC !important;
+  border-color:rgba(255,255,255,.28) !important;
+  border-width:2px;
+}
+html body .btn-outline-dark:hover{ background:rgba(255,46,77,.16) !important; color:#fff !important; border-color:rgba(255,46,77,.5) !important; }
+html body .btn-outline-warning{ color:#F6C23E !important; border-color:rgba(246,194,62,.6) !important; border-width:2px; }
+html body .btn-outline-warning:hover{ background:rgba(246,194,62,.15) !important; color:#F6C23E !important; }
+html body .btn-outline-danger{ color:#FF6B7A !important; border-color:rgba(255,46,77,.6) !important; border-width:2px; }
+html body .btn-outline-danger:hover{ background:rgba(255,46,77,.15) !important; color:#fff !important; }
+
+/* table */
+html body .table{ border-collapse:separate; border-spacing:0 8px; color:#F8FAFC !important; }
+html body .table thead th{
+  border:none !important;
+  background:rgba(255,46,77,.10) !important;
+  color:#FF6B7A !important;
+  font-weight:600;
+  padding:14px 15px;
+  vertical-align:middle;
+  white-space:nowrap;
+}
+html body .table tbody td{
+  background:#0B0D14 !important;
+  color:#F8FAFC !important;
+  border:none !important;
+  padding:14px 15px;
+  vertical-align:middle;
+  box-shadow:none !important;
+}
+html body .table tbody tr:hover td{ background:#12151D !important; }
+html body .table tbody tr td:first-child{ border-radius:10px 0 0 10px !important; }
+html body .table tbody tr td:last-child{ border-radius:0 10px 10px 0 !important; }
+
+/* badges */
+html body .badge{ padding:7px 12px; border-radius:50px; font-weight:500; font-size:.8rem; }
+html body .badge.bg-light{ background:#12151D !important; color:#F8FAFC !important; border:1px solid rgba(255,255,255,.1); }
+html body .badge.bg-secondary{ background:#2A2D36 !important; color:#C7CBD3 !important; }
+
+/* key blur */
+html body .key-sensi{ filter:blur(5px); transition:filter .3s ease; }
+
+/* datatables */
+html body .dataTables_wrapper{ color:#8C93A3 !important; }
+html body .dataTables_wrapper .dataTables_length,
+html body .dataTables_wrapper .dataTables_filter,
+html body .dataTables_wrapper .dataTables_info,
+html body .dataTables_wrapper .dataTables_processing,
+html body .dataTables_wrapper .dataTables_paginate{ color:#8C93A3 !important; margin-bottom:12px; }
+html body .dataTables_wrapper .dataTables_paginate .paginate_button{ color:#F8FAFC !important; border:1px solid transparent !important; border-radius:50px; }
+html body .dataTables_wrapper .dataTables_paginate .paginate_button.current,
+html body .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover{
+  background-color:#FF2E4D !important;
+  background-image:linear-gradient(135deg,#FF2E4D,#C81E39) !important;
+  color:#fff !important;
+  border:none !important;
+  border-radius:50px;
+  padding:5px 15px;
+}
+html body .dataTables_wrapper .dataTables_paginate .paginate_button:hover{ background:rgba(255,46,77,.12) !important; color:#fff !important; }
+html body .dataTables_wrapper .dataTables_length select,
+html body .dataTables_wrapper .dataTables_filter input{
+  background:#07080D !important;
+  color:#F8FAFC !important;
+  border:1px solid rgba(255,255,255,.12) !important;
+  border-radius:10px;
+  padding:5px 10px;
+}
+html body .dataTables_wrapper .dataTables_filter input:focus{
+  outline:none;
+  border-color:rgba(255,46,77,.65) !important;
+  box-shadow:0 0 0 .2rem rgba(255,46,77,.15) !important;
+}
+
+/* toggle */
+html body .toggle-switch{ position:relative; display:inline-block; width:50px; height:24px; }
+html body .toggle-switch input{ opacity:0; width:0; height:0; }
+html body .slider{
+  position:absolute; cursor:pointer; inset:0;
+  background:rgba(255,255,255,.18);
+  transition:.4s; border-radius:34px;
+}
+html body .slider:before{
+  content:""; position:absolute; height:18px; width:18px; left:3px; bottom:3px;
+  background:#fff; transition:.4s; border-radius:50%;
+}
+html body input:checked + .slider{ background:linear-gradient(135deg,#FF2E4D,#C81E39) !important; }
+html body input:checked + .slider:before{ transform:translateX(26px); }
+
+/* action buttons */
+html body .action-btn{ border-radius:50px; padding:6px 12px; font-size:12px; margin-right:5px; box-shadow:0 2px 6px rgba(0,0,0,.35); }
+
+/* ===== mobile: table -> cards ===== */
+@media (max-width: 767.98px){
+  html body .keys-header{ padding:16px 0; border-radius:0 0 16px 16px; }
+  html body .keys-title{ font-size:1.4rem; }
+  html body .keys-subtitle{ font-size:.85rem; }
+  html body .card{ border-radius:14px; }
+  html body .card-body{ padding:14px !important; }
+  html body .table-responsive{ overflow:visible !important; }
+  html body #datatable{ border-collapse:separate !important; border-spacing:0 !important; }
+  html body #datatable thead{ display:none !important; }
+  html body #datatable,
+  html body #datatable tbody,
+  html body #datatable tr,
+  html body #datatable td{ display:block !important; width:100% !important; }
+  html body #datatable tbody tr{ margin-bottom:12px; }
+  html body #datatable tbody td{
+    display:flex !important;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    text-align:right;
+    padding:10px 14px !important;
+    border-radius:0 !important;
+    border-bottom:1px solid rgba(255,255,255,.06) !important;
+    background:#0B0D14 !important;
+    font-size:.9rem;
+  }
+  html body #datatable tbody td:first-child{ border-radius:12px 12px 0 0 !important; }
+  html body #datatable tbody td:last-child{ border-radius:0 0 12px 12px !important; border-bottom:none !important; }
+  html body #datatable tbody td::before{
+    content:attr(data-label);
+    color:#8C93A3 !important;
+    font-size:.7rem;
+    font-weight:600;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    text-align:left;
+    flex:0 0 auto;
+  }
+  html body #datatable tbody td[data-label="Action"]{ justify-content:flex-end; }
+  html body #datatable tbody td[data-label="Action"]::before{ margin-right:auto; }
+  html body #datatable tbody td.dataTables_empty{ display:block !important; text-align:center !important; }
+  html body #datatable tbody td.dataTables_empty::before{ content:"" !important; }
+  html body .dataTables_wrapper .dataTables_length,
+  html body .dataTables_wrapper .dataTables_filter{ text-align:left !important; float:none !important; width:100% !important; }
+  html body .dataTables_wrapper .dataTables_filter input{ width:100% !important; margin-top:6px; }
+  html body .dataTables_wrapper .dataTables_info,
+  html body .dataTables_wrapper .dataTables_paginate{ text-align:center !important; float:none !important; }
+  html body .dataTables_wrapper .dataTables_paginate{ margin-top:10px; }
+}
+
+@media (max-width: 575.98px){
+  html body .card-body > .p-4 .d-flex.justify-content-between{
+    flex-direction:column;
+    align-items:flex-start !important;
+    gap:10px;
+  }
+  html body .card-body > .p-4 .d-flex.justify-content-between > div{ width:100%; }
+}

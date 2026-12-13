@@ -1,0 +1,17 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.infinityfree
+writable/cache/*
+writable/logs/*
+writable/session/*
+writable/debugbar/*
+writable/uploads/*
+*.log
+*.pid
+cf-tunnel.log
+php.log
+error_log
+public/KAMLESH-VIP-PANEL-*.zip
+public/_dltest.txt
