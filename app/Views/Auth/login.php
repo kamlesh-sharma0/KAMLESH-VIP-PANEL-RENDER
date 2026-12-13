@@ -130,6 +130,7 @@
     #password:-webkit-autofill:focus {
         -webkit-text-fill-color: #F8FAFC !important;
         caret-color: #FF2E4D !important;
+        box-shadow: 0 0 0 1000px #07080D inset !important;
     }
 
     .footer {
