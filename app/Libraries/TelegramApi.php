@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Libraries;
+
+/**
+ * Minimal Telegram Bot API client.
+ *
+ * The token is read from the environment (Render env vars / .env) and is
+ * never written to logs or returned by the setup endpoint.
+ */
+class TelegramApi
+{
+    private $token = '';
+
+    private $lastError = '';
+
+    public function __construct(?string $token = null)
+    {
+        $this->token = trim((string) ($token ?? self::envValue('TELEGRAM_BOT_TOKEN')));
+    }
+
+    /**
+     * Read a configuration value from the process environment or CI4 .env.
+     */
+    public static function envValue(string $key, string $default = ''): string
+    {
+        $value = getenv($key);
+        if ($value === false || $value === '') {
+            $value = $_ENV[$key] ?? $_SERVER[$key] ?? $default;
+        }
+
+        return trim((string) $value);
+    }
+
+    public function isConfigured(): bool
+    {
+        return $this->token !== '';
+    }
+
+    public function getLastError(): string
+    {
+        return $this->lastError;
+    }
+
+    /**
+     * Send a Bot API request. Returns the decoded response array.
+     */
+    public function call(string $method, array $params = []): array
+    {
+        if (! $this->isConfigured()) {
+            $this->lastError = 'TELEGRAM_BOT_TOKEN is not configured';
+
+            return ['ok' => false, 'description' => $this->lastError];
+        }
+
+        $baseUrl = self::envValue('TELEGRAM_API_BASE', 'https://api.telegram.org');
+        $url     = rtrim($baseUrl, '/') . '/bot' . $this->token . '/' . $method;
+        $payload = json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($payload === false) {
+            $this->lastError = 'Could not encode Telegram request';
+
+            return ['ok' => false, 'description' => $this->lastError];
+        }
+
+        $raw = false;
+
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_POST           => true,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POSTFIELDS     => $payload,
+                CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_TIMEOUT        => 15,
+            ]);
+            $raw      = curl_exec($ch);
+            $curlErr  = curl_error($ch);
+            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if ($raw === false) {
+                $this->lastError = 'Telegram request failed: ' . $curlErr;
+                log_message('error', 'Telegram API {method} transport error (HTTP {code})', [
+                    'method' => $method,
+                    'code'   => $httpCode,
+                ]);
+
+                return ['ok' => false, 'description' => $this->lastError];
+            }
+        } else {
+            $context = stream_context_create([
+                'http' => [
+                    'method'        => 'POST',
+                    'header'        => "Content-Type: application/json\r\n",
+                    'content'       => $payload,
+                    'timeout'       => 15,
+                    'ignore_errors' => true,
+                ],
+            ]);
+            $raw = @file_get_contents($url, false, $context);
+            if ($raw === false) {
+                $this->lastError = 'Telegram request failed';
+                log_message('error', 'Telegram API {method} transport error (no curl)', ['method' => $method]);
+
+                return ['ok' => false, 'description' => $this->lastError];
+            }
+        }
+
+        $decoded = json_decode($raw, true);
+        if (! is_array($decoded)) {
+            $this->lastError = 'Invalid response from Telegram';
+            log_message('error', 'Telegram API {method} returned invalid JSON', ['method' => $method]);
+
+            return ['ok' => false, 'description' => $this->lastError];
+        }
+
+        if (empty($decoded['ok'])) {
+            $this->lastError = (string) ($decoded['description'] ?? 'Telegram API error');
+            log_message('error', 'Telegram API {method} failed: {description}', [
+                'method'      => $method,
+                'description' => $this->lastError,
+            ]);
+        }
+
+        return $decoded;
+    }
+
+    public function sendMessage($chatId, string $text, array $extra = []): array
+    {
+        return $this->call('sendMessage', array_merge([
+            'chat_id'                  => $chatId,
+            'text'                     => $text,
+            'parse_mode'               => 'HTML',
+            'disable_web_page_preview' => true,
+        ], $extra));
+    }
+
+    public function setWebhook(string $url, string $secret): array
+    {
+        return $this->call('setWebhook', [
+            'url'                  => $url,
+            'secret_token'         => $secret,
+            'allowed_updates'      => ['message'],
+            'drop_pending_updates' => true,
+            'max_connections'      => 20,
+        ]);
+    }
+
+    public function deleteWebhook(): array
+    {
+        return $this->call('deleteWebhook', ['drop_pending_updates' => false]);
+    }
+
+    public function getWebhookInfo(): array
+    {
+        return $this->call('getWebhookInfo');
+    }
+
+    public function getMe(): array
+    {
+        return $this->call('getMe');
+    }
+}

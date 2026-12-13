@@ -13,6 +13,8 @@ JSON connect API for the mod client.
 - Referral codes with saldo, expiry, level, optional unlimited usage, and a
   per-code usage counter plus a total.
 - Server page for maintenance mode, mod name, mod status and feature toggles.
+- Optional Telegram bot for generating/resetting keys, checking balance and
+  stats without opening the website.
 - Dark/red theme that stacks key cards on phones.
 
 ## Where it runs

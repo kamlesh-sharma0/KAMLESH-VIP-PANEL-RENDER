@@ -34,11 +34,14 @@ class Filters extends BaseConfig
 	public $globals = [
 		'before' => [
 			'csrf' => [
-				'except' => 'connect',
+				'except' => [
+					'connect',
+					'telegram/webhook',
+				],
 			],
 			'auth' => [
 				'except' => [
-					'/', 'login', 'register', 'connect',
+					'/', 'login', 'register', 'connect', 'telegram/webhook',
 				]
 			],
 			// 'honeypot',

@@ -11,3 +11,9 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: TELEGRAM_ALLOWED_IDS
+        sync: false

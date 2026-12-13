@@ -98,6 +98,11 @@ $routes->group('admin', ['filter' => 'admin'], function ($routes) {
 });
 
 $routes->match(['get', 'post'], 'connect', 'Connect::index');
+
+// Telegram bot: webhook is called by Telegram (secret header checked in the
+// controller); setup is an owner-only helper for registering the webhook.
+$routes->post('telegram/webhook', 'Telegram::webhook');
+$routes->match(['get', 'post'], 'telegram/setup', 'Telegram::setup');
 /*
  * --------------------------------------------------------------------
  * Additional Routing
