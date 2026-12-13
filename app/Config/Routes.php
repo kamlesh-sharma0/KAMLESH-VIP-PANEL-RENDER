@@ -32,7 +32,6 @@ $routes->setAutoRoute(false);
 // We get a performance increase by specifying the default
 // route since we don't have to scan directories.
 $routes->get('dbg', 'Auth::index');
-$routes->get('km-debug/logs', 'KmDebug::logs');
 $routes->get('logout', 'Auth::logout');
 $routes->get('dashboard', 'User::index');
 $routes->match(['get', 'post'], '/', 'Auth::login');
