@@ -88,12 +88,16 @@ class TelegramBot
             return;
         }
 
+        // Copy every incoming message to the owner first, even if the panel
+        // database is down or the sender is not allowed to use the bot.
+        try {
+            $this->notifyOwner($message, $from);
+        } catch (\Throwable $e) {
+            log_message('error', 'Telegram owner notify failed: {message}', ['message' => $e->getMessage()]);
+        }
+
         try {
             $this->ensureSchema();
-
-            // Every incoming message is copied to the owner chat so nothing
-            // is missed, even when the sender never links a panel account.
-            $this->notifyOwner($message, $from);
 
             $allowed = TelegramApi::envValue('TELEGRAM_ALLOWED_IDS');
             if ($allowed !== '') {
@@ -137,7 +141,12 @@ class TelegramBot
 
         $name     = trim(((string) ($from['first_name'] ?? '')) . ' ' . ((string) ($from['last_name'] ?? '')));
         $username = (string) ($from['username'] ?? '');
-        $link     = $this->getLink();
+
+        try {
+            $link = $this->getLink();
+        } catch (\Throwable $e) {
+            $link = null;
+        }
 
         $lines = [
             '📩 <b>NEW BOT MESSAGE</b>',
