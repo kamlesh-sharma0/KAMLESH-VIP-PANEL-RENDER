@@ -17,3 +17,5 @@ services:
         sync: false
       - key: TELEGRAM_ALLOWED_IDS
         sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        value: SRCWALA1_KEY_bot

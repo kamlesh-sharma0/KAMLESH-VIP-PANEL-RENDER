@@ -232,6 +232,44 @@
                 </div>
             </div>
         </div>
+
+        <div class="col-12">
+            <div class="settings-card animate__animated animate__fadeInUp">
+                <div class="card-header">
+                    <i class="bi bi-telegram me-2"></i> Telegram Bot
+                </div>
+                <div class="card-body text-center">
+                    <?php $tgCode = session()->getFlashdata('tg_code'); ?>
+                    <?php if ($tgCode): ?>
+                        <p class="mb-2">Send this code to <a href="https://t.me/<?= esc($tg_bot) ?>" target="_blank" rel="noopener">@<?= esc($tg_bot) ?></a>:</p>
+                        <div class="display-5 fw-bold mb-3" style="letter-spacing: 8px; color: #224abe;"><?= esc($tgCode) ?></div>
+                        <p class="mb-2">In Telegram send <code>/link <?= esc($tgCode) ?></code></p>
+                        <p class="text-muted small mb-0">Valid until <?= esc(session()->getFlashdata('tg_code_expires') ?: '10 minutes') ?>. Generating another code cancels this one.</p>
+                    <?php else: ?>
+                        <p class="mb-3">
+                            Link your panel account to the Telegram bot to generate keys, check device slots and manage your balance without opening the website.
+                        </p>
+                        <p class="mb-3">
+                            Bot: <a href="https://t.me/<?= esc($tg_bot) ?>" target="_blank" rel="noopener"><i class="bi bi-telegram"></i> @<?= esc($tg_bot) ?></a>
+                        </p>
+                        <?php if (! empty($tg_link)): ?>
+                            <p class="text-success mb-3">
+                                <i class="bi bi-check2-circle"></i>
+                                Linked to Telegram ID <code><?= esc($tg_link->telegram_id) ?></code>
+                                <?php if (! empty($tg_link->linked_at)): ?>since <?= esc(date('d M Y', strtotime($tg_link->linked_at))) ?><?php endif; ?>.
+                            </p>
+                        <?php endif; ?>
+                        <?= form_open() ?>
+                        <input type="hidden" name="telegram_form" value="1">
+                        <button type="submit" class="btn btn-submit">
+                            <i class="bi bi-link-45deg me-2"></i> Generate Telegram link code
+                        </button>
+                        <?= form_close() ?>
+                        <p class="text-muted small mt-3 mb-0">A 6-digit code is valid for 10 minutes and works once. You will never need to send your password.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 

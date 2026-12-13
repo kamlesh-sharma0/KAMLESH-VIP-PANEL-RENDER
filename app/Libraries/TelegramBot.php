@@ -52,7 +52,7 @@ class TelegramBot
 
     public function __construct(?TelegramApi $api = null)
     {
-        helper(['text', 'url']);
+        helper(['text', 'url', 'telegram']);
         $this->api = $api ?: new TelegramApi();
         $this->db  = db_connect();
     }
@@ -92,7 +92,7 @@ class TelegramBot
 
         try {
             $this->ensureSchema();
-            if (! $this->touchCommand()) {
+            if (! $this->touchCommand($this->text)) {
                 return;
             }
             $this->route();
@@ -180,13 +180,13 @@ class TelegramBot
         $link = $this->getLink();
         $who  = $link && $link->username
             ? 'Linked as <b>' . $this->h($link->username) . '</b>.'
-            : 'Not linked yet. Use <code>/link username password</code>.';
+            : 'Not linked yet. Use <code>/link CODE</code> — get the code from the website Settings page.';
 
         $text = "<b>KAMLESH VIP PANEL BOT</b>\n"
             . "BGMI keys without opening the website.\n\n"
             . $who . "\n\n"
             . "<b>Account</b>\n"
-            . "/link &lt;username&gt; &lt;password&gt; — connect account\n"
+            . "/link CODE — connect using a code from Settings\n"
             . "/unlink — disconnect account\n"
             . "/whoami — linked account\n"
             . "/balance — saldo and expiry\n\n"
@@ -201,7 +201,7 @@ class TelegramBot
             . "/prices — price list\n"
             . "/stats — panel statistics\n"
             . "/help — this message\n\n"
-            . "⚠️ Never share your password. Delete the /link message after linking.";
+            . "🔒 Never send your website password to Telegram. Link codes expire in 10 minutes.";
 
         $this->reply($text, $this->keyboard());
     }
@@ -220,23 +220,32 @@ class TelegramBot
 
     private function link(array $args): void
     {
-        if (count($args) < 2) {
-            $this->reply("Usage: <code>/link username password</code>\nExample: <code>/link reseller reseller123</code>");
+        $botUsername = TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot');
+        $code        = strtoupper(trim((string) ($args[0] ?? '')));
+        $link        = $this->getLink();
+        $now         = time();
+
+        if ($code === '') {
+            $this->reply(
+                "🔗 <b>Link your account</b>\n\n"
+                . "1. Open the panel website → <b>Settings</b>\n"
+                . "2. Tap <b>Generate Telegram link code</b>\n"
+                . "3. Send <code>/link CODE</code> here within 10 minutes.\n\n"
+                . "Bot: @" . $this->h($botUsername) . "\n\n"
+                . "🔒 Passwords are never sent to Telegram."
+            );
 
             return;
         }
 
-        $username = trim($args[0]);
-        $password = trim($args[1]);
-
-        if (! preg_match('/^[A-Za-z0-9]{4,25}$/', $username)) {
-            $this->reply('❌ Invalid username format.');
+        if (count($args) > 1) {
+            $this->reply(
+                "🔒 Password linking has been disabled.\n"
+                . "Generate a one-time code on the website <b>Settings</b> page, then send <code>/link CODE</code>."
+            );
 
             return;
         }
-
-        $link = $this->getLink();
-        $now  = time();
 
         if ($link && (int) $link->fail_count >= 5 && $link->last_fail_at
             && strtotime((string) $link->last_fail_at) > $now - 600) {
@@ -245,14 +254,32 @@ class TelegramBot
             return;
         }
 
-        $user = $this->db->table('users')->where('username', $username)->get()->getRow();
-
-        $passwordOk = $user
-            && password_verify(md5('XquxmymXDtWRA66D' . $password), (string) $user->password);
-
-        if (! $passwordOk) {
+        if (! preg_match('/^[A-Z0-9]{4,12}$/', $code)) {
             $this->recordLinkFailure($link, $now);
-            $this->reply('❌ Invalid username or password.');
+            $this->reply('❌ Invalid link code.');
+
+            return;
+        }
+
+        $row = $this->db->table('telegram_link_codes')->where('code', $code)->get()->getRow();
+
+        if (! $row || empty($row->expires_at) || strtotime((string) $row->expires_at) <= $now) {
+            if ($row) {
+                // Expired code: remove it so it can never be reused.
+                $this->db->table('telegram_link_codes')->where('code', $code)->delete();
+            }
+            $this->recordLinkFailure($link, $now);
+            $this->reply("❌ Invalid or expired link code.\nGenerate a fresh code in the website <b>Settings</b> page.");
+
+            return;
+        }
+
+        $user = $this->db->table('users')->where('id_users', (int) $row->id_users)->get()->getRow();
+
+        if (! $user) {
+            $this->db->table('telegram_link_codes')->where('code', $code)->delete();
+            $this->recordLinkFailure($link, $now);
+            $this->reply('❌ This link code is no longer valid.');
 
             return;
         }
@@ -269,29 +296,49 @@ class TelegramBot
             return;
         }
 
-        $data = [
-            'id_users'     => (int) $user->id_users,
-            'username'     => (string) $user->username,
-            'linked_at'    => date('Y-m-d H:i:s', $now),
-            'fail_count'   => 0,
-            'last_fail_at' => null,
-            'updated_at'   => date('Y-m-d H:i:s', $now),
-        ];
+        $timestamp = date('Y-m-d H:i:s', $now);
 
-        if ($link) {
-            $this->db->table('telegram_links')->where('telegram_id', $this->telegramId)->update($data);
-        } else {
-            $data['telegram_id'] = $this->telegramId;
-            $data['created_at']  = date('Y-m-d H:i:s', $now);
-            $this->db->table('telegram_links')->insert($data);
+        $this->db->transBegin();
+
+        try {
+            // One-time code.
+            $this->db->table('telegram_link_codes')->where('code', $code)->delete();
+
+            // Keep a one-to-one relationship: this Telegram account and this
+            // panel account each have at most one link.
+            $this->db->table('telegram_links')->where('telegram_id', $this->telegramId)->delete();
+            $this->db->table('telegram_links')->where('id_users', (int) $user->id_users)->delete();
+
+            $this->db->table('telegram_links')->insert([
+                'telegram_id'    => $this->telegramId,
+                'id_users'       => (int) $user->id_users,
+                'username'       => (string) $user->username,
+                'linked_at'      => $timestamp,
+                'fail_count'     => 0,
+                'last_fail_at'   => null,
+                'last_text'      => null,
+                'created_at'     => $timestamp,
+                'updated_at'     => $timestamp,
+            ]);
+
+            if (! $this->db->transStatus()) {
+                throw new \RuntimeException('Link transaction failed');
+            }
+
+            $this->db->transCommit();
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            log_message('error', 'Telegram link failure: {message}', ['message' => $e->getMessage()]);
+            $this->reply('⚠️ Could not link the account. Please generate a new code and try again.');
+
+            return;
         }
 
         $text = "✅ <b>Account linked</b>\n"
             . "👤 " . $this->h($user->username) . " (" . $this->levelName((int) $user->level) . ")\n"
             . "💰 " . $this->saldoLabel((int) $user->saldo) . "\n"
             . "📅 Expires: " . $this->dateLabel($user->expiration_date) . "\n\n"
-            . "Try <code>/key 24 1</code> to create a key.\n"
-            . "🔒 Delete your /link message now so the password is not left in chat.";
+            . "Try <code>/key 24 1</code> to create a key.";
 
         $this->reply($text, $this->keyboard());
     }
@@ -709,7 +756,7 @@ class TelegramBot
     {
         $link = $this->getLink();
         if (! $link || empty($link->id_users)) {
-            $this->reply("🔗 No account linked.\nUse <code>/link username password</code> first.");
+            $this->reply("🔗 No account linked.\nGenerate a code in the website <b>Settings</b> page, then use <code>/link CODE</code>.");
 
             return null;
         }
@@ -768,20 +815,27 @@ class TelegramBot
         ]);
     }
 
-    private function touchCommand(): bool
+    private function touchCommand(string $text): bool
     {
         $link = $this->getLink();
         if (! $link) {
             return true;
         }
 
-        if ($link->last_command_at && strtotime((string) $link->last_command_at) > time() - 1) {
-            // Silently drop bursts so a stuck client cannot spam key generation.
+        $lastAt = $link->last_command_at ? strtotime((string) $link->last_command_at) : 0;
+        $last   = (string) ($link->last_text ?? '');
+        $now    = date('Y-m-d H:i:s');
+
+        // Telegram retries webhooks and users double-tap buttons. Drop the exact
+        // same command when it repeats within 2 seconds so keys are never
+        // generated (and charged) twice.
+        if ($text === $last && $lastAt > time() - 2) {
             return false;
         }
 
         $this->db->table('telegram_links')->where('telegram_id', $this->telegramId)->update([
-            'last_command_at' => date('Y-m-d H:i:s'),
+            'last_command_at' => $now,
+            'last_text'       => mb_substr($text, 0, 64),
         ]);
 
         return true;
@@ -806,44 +860,7 @@ class TelegramBot
             return;
         }
 
-        if ($this->db->tableExists('telegram_links')) {
-            $this->schemaReady = true;
-
-            return;
-        }
-
-        $isPostgres = strtolower((string) $this->db->DBDriver) === 'postgre';
-
-        if ($isPostgres) {
-            $this->db->query(
-                'CREATE TABLE IF NOT EXISTS telegram_links (
-                    telegram_id BIGINT PRIMARY KEY,
-                    id_users INTEGER DEFAULT NULL,
-                    username VARCHAR(25) DEFAULT NULL,
-                    linked_at TIMESTAMP DEFAULT NULL,
-                    fail_count INTEGER NOT NULL DEFAULT 0,
-                    last_fail_at TIMESTAMP DEFAULT NULL,
-                    last_command_at TIMESTAMP DEFAULT NULL,
-                    created_at TIMESTAMP DEFAULT NULL,
-                    updated_at TIMESTAMP DEFAULT NULL
-                )'
-            );
-        } else {
-            $this->db->query(
-                'CREATE TABLE IF NOT EXISTS telegram_links (
-                    telegram_id BIGINT PRIMARY KEY,
-                    id_users INT DEFAULT NULL,
-                    username VARCHAR(25) DEFAULT NULL,
-                    linked_at DATETIME DEFAULT NULL,
-                    fail_count INT NOT NULL DEFAULT 0,
-                    last_fail_at DATETIME DEFAULT NULL,
-                    last_command_at DATETIME DEFAULT NULL,
-                    created_at DATETIME DEFAULT NULL,
-                    updated_at DATETIME DEFAULT NULL
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
-            );
-        }
-
+        telegram_ensure_schema($this->db);
         $this->schemaReady = true;
     }
 

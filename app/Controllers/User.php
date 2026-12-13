@@ -316,6 +316,8 @@ class User extends BaseController
     public function settings()
     {
         $user = $this->user;
+        if ($this->request->getPost('telegram_form'))
+            return $this->telegram_link_code();
         if (($user->level == 1) || ($user->level == 2)) 
         {
             if ($this->request->getPost('password_form'))
@@ -327,13 +329,46 @@ class User extends BaseController
                 return $this->email_act();
         $user = $this->user;
         $validation = Services::validation();
+
+        helper('telegram');
+        $db = db_connect();
+        telegram_ensure_schema($db);
+        $telegramLink = $db->table('telegram_links')
+            ->where('id_users', (int) $user->id_users)
+            ->get()
+            ->getRow();
+
         $data = [
             'title' => 'Settings',
             'user' => $user,
             'time' => $this->time,
-            'validation' => $validation
+            'validation' => $validation,
+            'tg_link' => $telegramLink,
+            'tg_bot' => \App\Libraries\TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot'),
         ];
         return view('User/settings', $data);
+    }
+
+    /**
+     * Create a one-time code that links this panel account to the Telegram bot.
+     */
+    private function telegram_link_code()
+    {
+        helper('telegram');
+
+        try {
+            $result = telegram_create_link_code(db_connect(), (int) $this->user->id_users);
+        } catch (\Throwable $e) {
+            log_message('error', 'Could not create Telegram link code: {message}', ['message' => $e->getMessage()]);
+            return redirect()->to('settings')->with('msgDanger', 'Could not generate a Telegram code. Please try again.');
+        }
+
+        $expires = strtotime($result['expires_at']);
+
+        return redirect()->to('settings')
+            ->with('tg_code', $result['code'])
+            ->with('tg_code_expires', date('h:i A', $expires ?: time() + 600))
+            ->with('msgSuccess', 'Telegram link code generated.');
     }
         
     public function lib()
