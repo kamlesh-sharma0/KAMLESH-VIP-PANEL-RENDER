@@ -187,6 +187,72 @@
 		footer small {
 		    color: white !important;
 		}
+
+		/* Floating Telegram link button (only rendered for logged-in users) */
+		.km-tg-fab{
+			position: fixed;
+			right: 18px;
+			bottom: 88px;
+			z-index: 1050;
+			width: 58px;
+			height: 58px;
+			border-radius: 50%;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			color: #fff !important;
+			text-decoration: none;
+			background: linear-gradient(135deg, #29A9EB, #1477A8);
+			box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+			animation: kmTgFloat 3s ease-in-out infinite;
+			transition: transform 0.25s ease, box-shadow 0.25s ease;
+		}
+		.km-tg-fab i{ font-size: 1.65rem; line-height: 1; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.25)); }
+		.km-tg-fab::before{
+			content: '';
+			position: absolute;
+			inset: -6px;
+			border-radius: 50%;
+			border: 2px solid rgba(41, 169, 235, 0.55);
+			animation: kmTgPulse 2.4s ease-out infinite;
+		}
+		.km-tg-fab:hover{
+			color: #fff !important;
+			transform: scale(1.08);
+			box-shadow: 0 18px 40px rgba(41, 169, 235, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+			animation-play-state: paused;
+		}
+		.km-tg-tip{
+			position: absolute;
+			right: 70px;
+			top: 50%;
+			transform: translateY(-50%) translateX(6px);
+			white-space: nowrap;
+			background: rgba(8, 10, 18, 0.95);
+			color: #F8FAFC;
+			font-size: 12px;
+			font-weight: 600;
+			padding: 6px 10px;
+			border-radius: 8px;
+			border: 1px solid rgba(41, 169, 235, 0.35);
+			opacity: 0;
+			pointer-events: none;
+			transition: all 0.25s ease;
+		}
+		.km-tg-fab:hover .km-tg-tip{ opacity: 1; transform: translateY(-50%) translateX(0); }
+		@keyframes kmTgFloat{
+			0%, 100%{ transform: translateY(0); }
+			50%{ transform: translateY(-8px); }
+		}
+		@keyframes kmTgPulse{
+			0%{ transform: scale(0.82); opacity: 0.85; }
+			100%{ transform: scale(1.35); opacity: 0; }
+		}
+		@media (max-width: 575.98px){
+			.km-tg-fab{ right: 14px; bottom: 78px; width: 54px; height: 54px; }
+			.km-tg-fab i{ font-size: 1.5rem; }
+			.km-tg-tip{ display: none; }
+		}
 		</style>
     
 </head>
@@ -289,6 +355,12 @@
             <!-- End of content -->
         </div>
     </main>
+    <?php if (session()->get('userid')): ?>
+    <a href="<?= site_url('settings') ?>?tg=1#telegram" class="km-tg-fab" aria-label="Link Telegram bot" title="Link Telegram bot">
+        <i class="bi bi-telegram"></i>
+        <span class="km-tg-tip">Link Telegram</span>
+    </a>
+    <?php endif; ?>
     <footer class="fixed-bottom py-3">
         <div class="container d-flex justify-content-between align-items-center">
             <small>&copy; <?= date('Y') ?> - <?= BASE_NAME ?></small>

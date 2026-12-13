@@ -9,6 +9,9 @@ use CodeIgniter\Database\BaseConnection;
  *
  * Commands are intentionally small wrappers around the same tables the web
  * panel uses, so saldo deductions, key records and history stay consistent.
+ *
+ * Besides slash commands the bot understands plain Hindi/Hinglish/English
+ * requests such as "1 din ka key 10 logo ke liye".
  */
 class TelegramBot
 {
@@ -49,6 +52,8 @@ class TelegramBot
     ];
 
     private $games = ['PUBG'];
+
+    private $divider = '━━━━━━━━━━━━━━━━━━━━';
 
     public function __construct(?TelegramApi $api = null)
     {
@@ -105,8 +110,13 @@ class TelegramBot
     private function route(): void
     {
         $text = $this->text;
-        if ($text === '' || $text[0] !== '/') {
-            $this->reply("Use /help to see the commands.\nExample: <code>/key 24 1</code>");
+        if ($text === '') {
+            return;
+        }
+
+        // Plain text: smart key requests and friendly shortcuts.
+        if ($text[0] !== '/') {
+            $this->naturalLanguage($text);
 
             return;
         }
@@ -117,8 +127,15 @@ class TelegramBot
 
         switch ($cmd) {
             case '/start':
+                if (! empty($args)) {
+                    $this->link($args);
+                } else {
+                    $this->help(true);
+                }
+                break;
+
             case '/help':
-                $this->help();
+                $this->help(false);
                 break;
 
             case '/prices':
@@ -138,18 +155,14 @@ class TelegramBot
                 break;
 
             case '/balance':
-            case '/bal':
                 $this->balance();
                 break;
 
             case '/key':
-            case '/newkey':
-            case '/gen':
                 $this->generate($args);
                 break;
 
             case '/mykeys':
-            case '/keys':
                 $this->myKeys($args);
                 break;
 
@@ -158,7 +171,6 @@ class TelegramBot
                 break;
 
             case '/delete':
-            case '/del':
                 $this->deleteKey($args);
                 break;
 
@@ -167,55 +179,251 @@ class TelegramBot
                 break;
 
             default:
-                $this->reply("Unknown command. Use /help.\nExample: <code>/key 24 1</code>");
+                $this->reply(
+                    "❓ <b>Unknown command</b>\n\n"
+                    . "Use /help or simply type what you need.\n"
+                    . "Example: <i>1 din ka key 10 logo ke liye</i>"
+                );
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Natural language
+    // ------------------------------------------------------------------
+
+    private function naturalLanguage(string $text): void
+    {
+        $lower = mb_strtolower($text);
+
+        if (preg_match('/\b(help|menu|madad|commands?)\b/u', $lower)) {
+            $this->help(false);
+
+            return;
+        }
+
+        if (preg_match('/\b(owner|admin|contact|support|whatsapp)\b/u', $lower)) {
+            $this->ownerContact();
+
+            return;
+        }
+
+        if (preg_match('/\b(balance|bal|saldo|wallet|paisa|paise)\b/u', $lower)) {
+            $this->balance();
+
+            return;
+        }
+
+        if (preg_match('/\b(price|prices|rate|rates|plan|plans|pricing)\b/u', $lower)) {
+            $this->prices();
+
+            return;
+        }
+
+        if (preg_match('/\b(stats?|statistics|report)\b/u', $lower)) {
+            $this->stats();
+
+            return;
+        }
+
+        if (preg_match('/\b(my\s*keys?|meri\s*keys?|key\s*list)\b/u', $lower)) {
+            $this->myKeys([]);
+
+            return;
+        }
+
+        if (preg_match('/\b(link|connect)\b/u', $lower)) {
+            $this->link([]);
+
+            return;
+        }
+
+        $request = $this->parseKeyRequest($text);
+        if ($request !== null) {
+            $this->createKeys($request);
+
+            return;
+        }
+
+        if (preg_match('/\b(key|keys|license|licence|chahiye|chaiye|nikal|banao|bana|generate|create)\b/iu', $text)) {
+            $this->reply(
+                "🔑 <b>KEY REQUEST</b>\n\n"
+                . "Bas ye do cheezein bata do:\n"
+                . "• Kitne din ka? (1 din, 7 din, 30 din...)\n"
+                . "• Kitne logo / devices ke liye?\n\n"
+                . "Example:\n<code>1 din ka key 10 logo ke liye</code>\n\n"
+                . "Ya command: <code>/key 24 10</code>"
+            );
+
+            return;
+        }
+
+        $this->reply(
+            "👋 <b>Main aapki kaise madad kar sakta hoon?</b>\n\n"
+            . "Type: <i>1 din ka key 5 logo ke liye</i>\n"
+            . "Ya /help bhejo."
+        );
+    }
+
+    /**
+     * Read duration, device count and key count from free text.
+     *
+     * @return array{hours:int,devices:int,count:int,game:string}|null
+     */
+    private function parseKeyRequest(string $text): ?array
+    {
+        $durationPattern = '/(\d+(?:\.\d+)?)\s*(hours?|hrs?|hr|h|ghant(?:a|e|o|on)?|घंटे?|days?|din(?:o|on)?|d|दिन|weeks?|w|haft(?:a|e|o|on)?|हफ्ते?|months?|mahin(?:a|e|o|on)?|महीने?|years?|saal|sal|साल)(?![a-z])/iu';
+
+        if (! preg_match($durationPattern, $text, $match)) {
+            return null;
+        }
+
+        $unit = $this->unitToHours((string) $match[2]);
+        if ($unit === null) {
+            return null;
+        }
+
+        $hours = (int) round(((float) $match[1]) * $unit);
+        if ($hours < 1) {
+            return null;
+        }
+
+        $devices = 1;
+        if (preg_match('/(\d{1,4})\s*(devices?|phones?|mobiles?|logo|logon|log|users?|people|bande|banda|slots?|फोन|डिवाइस|लोग|यूजर)(?![a-z])/iu', $text, $deviceMatch)) {
+            $devices = (int) $deviceMatch[1];
+        }
+
+        $count = 1;
+        if (preg_match('/(\d{1,3})\s*(keys?|licen[cs]es?|license|कीज?|की)(?![a-z])/iu', $text, $countMatch)) {
+            $count = (int) $countMatch[1];
+        }
+
+        return [
+            'hours'   => $hours,
+            'devices' => $devices,
+            'count'   => $count,
+            'game'    => preg_match('/\b(bgmi|pubg)\b/iu', $text) ? 'PUBG' : 'PUBG',
+        ];
+    }
+
+    private function isDurationWord(string $word): bool
+    {
+        return (bool) preg_match(
+            '/^(hours?|hrs?|hr|h|ghant(?:a|e|o|on)?|घंटे?|days?|din(?:o|on)?|d|दिन|weeks?|w|haft(?:a|e|o|on)?|हफ्ते?|months?|mahin(?:a|e|o|on)?|महीने?|years?|saal|sal|साल)$/iu',
+            trim($word)
+        );
+    }
+
+    private function unitToHours(string $unit): ?int
+    {
+        $unit = mb_strtolower($unit);
+
+        if (in_array($unit, ['hour', 'hours', 'hr', 'hrs', 'h', 'ghant', 'ghanta', 'ghante', 'ghanto', 'ghanton', 'घंटा', 'घंटे'], true)) {
+            return 1;
+        }
+
+        if ($unit === 'd' || strpos($unit, 'day') === 0 || strpos($unit, 'din') === 0 || in_array($unit, ['दिन'], true)) {
+            return 24;
+        }
+
+        if ($unit === 'w' || strpos($unit, 'week') === 0 || strpos($unit, 'haft') === 0 || strpos($unit, 'हफ्त') === 0 || strpos($unit, 'सप्ताह') === 0) {
+            return 168;
+        }
+
+        if (strpos($unit, 'month') === 0 || strpos($unit, 'mahin') === 0 || strpos($unit, 'मही') === 0) {
+            return 720;
+        }
+
+        if (strpos($unit, 'year') === 0 || in_array($unit, ['saal', 'sal', 'साल'], true)) {
+            return 8760;
+        }
+
+        return null;
     }
 
     // ------------------------------------------------------------------
     // Commands
     // ------------------------------------------------------------------
 
-    private function help(): void
+    private function help(bool $welcome = false): void
     {
         $link = $this->getLink();
         $who  = $link && $link->username
-            ? 'Linked as <b>' . $this->h($link->username) . '</b>.'
-            : 'Not linked yet. Use <code>/link CODE</code> — get the code from the website Settings page.';
+            ? 'Linked as <b>' . $this->h($link->username) . '</b>'
+            : 'Not linked — open the website <b>Settings</b> page and generate a link code.';
 
-        $text = "<b>KAMLESH VIP PANEL BOT</b>\n"
-            . "BGMI keys without opening the website.\n\n"
-            . $who . "\n\n"
-            . "<b>Account</b>\n"
-            . "/link CODE — connect using a code from Settings\n"
-            . "/unlink — disconnect account\n"
-            . "/whoami — linked account\n"
-            . "/balance — saldo and expiry\n\n"
-            . "<b>Keys</b>\n"
-            . "/key 24 1 — 1-day key, 1 device\n"
-            . "/key 24 2 3 — 3 keys, 2 devices each\n"
-            . "/key PUBG 168 1 — 7-day key\n"
-            . "/mykeys — latest keys\n"
-            . "/reset KEY — reset phone slots\n"
-            . "/delete KEY — delete a key\n\n"
-            . "<b>Info</b>\n"
-            . "/prices — price list\n"
-            . "/stats — panel statistics\n"
-            . "/help — this message\n\n"
-            . "🔒 Never send your website password to Telegram. Link codes expire in 10 minutes.";
+        $intro = $welcome
+            ? "🚀 <b>WELCOME TO KAMLESH VIP PANEL</b>\n\nManage your BGMI keys directly through Telegram — no need to open the website!"
+            : "🎮 <b>BGMI KEY MANAGEMENT</b>\n\nGenerate and manage keys without opening the website.";
+
+        $text = $this->logoBlock() . "\n\n"
+            . $intro . "\n\n"
+            . "👤 " . $who . "\n\n"
+            . $this->divider . "\n"
+            . "🔐 <b>ACCOUNT</b>\n\n"
+            . "<code>/link CODE</code> — Connect account\n"
+            . "<code>/unlink</code> — Disconnect account\n"
+            . "<code>/balance</code> — Balance &amp; expiry\n\n"
+            . $this->divider . "\n"
+            . "🔑 <b>KEYS</b>\n\n"
+            . "<code>/key 24 1</code> — 1 Day • 1 Device\n"
+            . "<code>/key 72 5 2</code> — 3 Days • 5 Devices • 2 Keys\n"
+            . "<code>/mykeys</code> — Latest keys\n"
+            . "<code>/reset KEY</code> — Reset device slots\n"
+            . "<code>/delete KEY</code> — Delete a key\n\n"
+            . "✨ <b>SMART MODE</b>\n"
+            . "<i>1 din ka key 10 logo ke liye</i>\n"
+            . "Bas apni bhasha me likho — bot samajh jayega.\n\n"
+            . $this->divider . "\n"
+            . "📊 <b>INFO</b>\n\n"
+            . "<code>/prices</code> — Price list\n"
+            . "<code>/stats</code> — Panel statistics\n"
+            . "<code>/help</code> — This menu\n\n"
+            . $this->divider . "\n"
+            . "🛡 <b>SECURITY</b>\n"
+            . "• Never share your website password.\n"
+            . "• Link codes expire in 10 minutes.\n\n"
+            . $this->divider . "\n"
+            . "👑 <b>Owner:</b> @KAMLESHMODZZ\n"
+            . "⚡ <b>KAMLESH VIP PANEL</b> • Fast &amp; Secure";
 
         $this->reply($text, $this->keyboard());
     }
 
     private function prices(): void
     {
-        $lines = ["💵 <b>PRICE LIST</b>", "Price per device. Multiply by devices and number of keys.", ''];
-        foreach ($this->prices as $hours => $price) {
-            $lines[] = '• ' . $this->durations[$hours] . ' — ₹' . number_format($price);
-        }
-        $lines[] = '';
-        $lines[] = 'Example: <code>/key 24 2</code> = 1 Day, 2 devices = ₹' . number_format($this->prices[24] * 2);
+        $lines = [
+            "💵 <b>PRICE LIST</b>",
+            '<i>Price per device. Devices × keys multiply the total.</i>',
+            $this->divider,
+            '⏱ <b>1 Hour</b> — ₹20',
+            '⏱ <b>6 Hours</b> — ₹60',
+            '⏱ <b>12 Hours</b> — ₹120',
+            '📅 <b>1 Day</b> — ₹150',
+            '📅 <b>3 Days</b> — ₹400',
+            '📅 <b>7 Days</b> — ₹800',
+            '🗓 <b>30 Days</b> — ₹1,500',
+            '🗓 <b>60 Days</b> — ₹2,500',
+            $this->divider,
+            '✨ <b>CUSTOM DURATION</b>',
+            'Kisi bhi din ke liye key ban sakti hai — price automatic calculate hota hai.',
+            '',
+            'Example: <i>10 din ka key 5 logo ke liye</i>',
+            '',
+            '👑 <b>Owner:</b> @KAMLESHMODZZ',
+        ];
 
         $this->reply(implode("\n", $lines));
+    }
+
+    private function ownerContact(): void
+    {
+        $this->reply(
+            "👑 <b>KAMLESH VIP PANEL</b>\n\n"
+            . $this->divider . "\n"
+            . "📞 <b>Owner:</b> @KAMLESHMODZZ\n"
+            . "💬 Support, balance recharge aur custom plans ke liye message karo.\n\n"
+            . "⚡ <b>Fast &amp; Secure</b>"
+        );
     }
 
     private function link(array $args): void
@@ -227,12 +435,14 @@ class TelegramBot
 
         if ($code === '') {
             $this->reply(
-                "🔗 <b>Link your account</b>\n\n"
-                . "1. Open the panel website → <b>Settings</b>\n"
-                . "2. Tap <b>Generate Telegram link code</b>\n"
-                . "3. Send <code>/link CODE</code> here within 10 minutes.\n\n"
-                . "Bot: @" . $this->h($botUsername) . "\n\n"
-                . "🔒 Passwords are never sent to Telegram."
+                "🔗 <b>LINK YOUR ACCOUNT</b>\n\n"
+                . "1️⃣ Website kholo → <b>Settings</b>\n"
+                . "2️⃣ <b>Generate Telegram link code</b> dabao\n"
+                . "3️⃣ Bot ko <code>/link CODE</code> bhejo\n\n"
+                . "⏱ Code 10 minute ke liye valid hai.\n"
+                . "🔒 Password kabhi mat bhejna.\n\n"
+                . "Bot: @" . $this->h($botUsername) . "\n"
+                . "👑 @KAMLESHMODZZ"
             );
 
             return;
@@ -240,8 +450,8 @@ class TelegramBot
 
         if (count($args) > 1) {
             $this->reply(
-                "🔒 Password linking has been disabled.\n"
-                . "Generate a one-time code on the website <b>Settings</b> page, then send <code>/link CODE</code>."
+                "🔒 <b>Password linking is disabled.</b>\n\n"
+                . "Website <b>Settings</b> page se one-time code banao, phir <code>/link CODE</code> bhejo."
             );
 
             return;
@@ -269,7 +479,7 @@ class TelegramBot
                 $this->db->table('telegram_link_codes')->where('code', $code)->delete();
             }
             $this->recordLinkFailure($link, $now);
-            $this->reply("❌ Invalid or expired link code.\nGenerate a fresh code in the website <b>Settings</b> page.");
+            $this->reply("❌ <b>Invalid or expired link code.</b>\n\nWebsite <b>Settings</b> page se naya code generate karo.");
 
             return;
         }
@@ -334,11 +544,14 @@ class TelegramBot
             return;
         }
 
-        $text = "✅ <b>Account linked</b>\n"
+        $text = "✅ <b>ACCOUNT LINKED</b>\n"
+            . $this->divider . "\n"
             . "👤 " . $this->h($user->username) . " (" . $this->levelName((int) $user->level) . ")\n"
             . "💰 " . $this->saldoLabel((int) $user->saldo) . "\n"
-            . "📅 Expires: " . $this->dateLabel($user->expiration_date) . "\n\n"
-            . "Try <code>/key 24 1</code> to create a key.";
+            . "📅 Expires: " . $this->dateLabel($user->expiration_date) . "\n"
+            . $this->divider . "\n"
+            . "Try <code>1 din ka key 10 logo ke liye</code>\n"
+            . "or <code>/key 24 1</code>";
 
         $this->reply($text, $this->keyboard());
     }
@@ -353,7 +566,7 @@ class TelegramBot
         }
 
         $this->db->table('telegram_links')->where('telegram_id', $this->telegramId)->delete();
-        $this->reply('✅ Account unlinked. Use /link to connect again.');
+        $this->reply("✅ <b>Account unlinked.</b>\n\nUse <code>/link CODE</code> to connect again.");
     }
 
     private function whoami(): void
@@ -364,7 +577,9 @@ class TelegramBot
         }
 
         $link = $this->getLink();
-        $text = "👤 <b>" . $this->h($user->username) . "</b>\n"
+        $text = "👤 <b>LINKED ACCOUNT</b>\n"
+            . $this->divider . "\n"
+            . "👤 " . $this->h($user->username) . "\n"
             . "🏅 Level: " . $this->levelName((int) $user->level) . "\n"
             . "🆔 Telegram ID: <code>" . $this->h($this->telegramId) . "</code>\n"
             . "🔗 Linked: " . $this->dateLabel($link->linked_at ?? null);
@@ -382,23 +597,58 @@ class TelegramBot
         $keyCount = $this->db->table('keys_code')->where('registrator', $user->username)->countAllResults();
 
         $text = "💰 <b>ACCOUNT</b>\n"
+            . $this->divider . "\n"
             . "👤 " . $this->h($user->username) . " (" . $this->levelName((int) $user->level) . ")\n"
             . "💵 Balance: " . $this->saldoLabel((int) $user->saldo) . "\n"
             . "📅 Expires: " . $this->dateLabel($user->expiration_date) . "\n"
-            . "🔑 Keys: " . number_format($keyCount);
+            . "🔑 Keys: " . number_format($keyCount) . "\n"
+            . $this->divider . "\n"
+            . "👑 @KAMLESHMODZZ";
 
         $this->reply($text);
     }
 
     private function generate(array $args): void
     {
-        $user = $this->requireUser();
-        if (! $user) {
+        $text = implode(' ', $args);
+        $game = preg_match('/\b(bgmi|pubg)\b/iu', $text) ? 'PUBG' : 'PUBG';
+
+        // Free-form text after /key: /key 1 din 10 logo or /key 7d 5 2
+        $request = $this->parseKeyRequest($text);
+        if ($request !== null) {
+            $request['game'] = $game;
+
+            // Bare numbers after a duration token are devices / key count:
+            // /key 7d 5 2 => 7 days, 5 devices, 2 keys.
+            $bare = [];
+            foreach ($args as $index => $arg) {
+                if (! is_numeric($arg)) {
+                    continue;
+                }
+
+                $next = (string) ($args[$index + 1] ?? '');
+                if ($next !== '' && $this->isDurationWord($next)) {
+                    continue;
+                }
+
+                $bare[] = (int) $arg;
+            }
+
+            if (! empty($bare)) {
+                $request['devices'] = $bare[0];
+                if (isset($bare[1])) {
+                    $request['count'] = $bare[1];
+                }
+            }
+
+            $this->createKeys($request);
+
             return;
         }
 
-        $game    = 'PUBG';
         $numbers = [];
+        $unknown = [];
+
         foreach ($args as $arg) {
             if (is_numeric($arg)) {
                 $numbers[] = (int) $arg;
@@ -411,52 +661,90 @@ class TelegramBot
                 $candidate = 'PUBG';
             }
             if (in_array($candidate, $this->games, true)) {
-                $game = $candidate;
-
                 continue;
             }
 
-            $this->reply("Usage: <code>/key duration devices [count]</code>\nExample: <code>/key 24 1</code>");
+            $unknown[] = $arg;
+        }
+
+        if ($unknown || count($numbers) < 1 || count($numbers) > 3) {
+            $this->reply(
+                "📝 <b>KEY FORMAT</b>\n\n"
+                . "<code>/key duration devices [keys]</code>\n\n"
+                . "• <code>/key 24 1</code> — 1 Day, 1 Device\n"
+                . "• <code>/key 72 5 2</code> — 3 Days, 5 Devices, 2 Keys\n\n"
+                . "✨ Ya simple likho:\n<i>1 din ka key 10 logo ke liye</i>"
+            );
 
             return;
         }
 
-        if (count($numbers) < 1 || count($numbers) > 3) {
-            $this->reply("Usage: <code>/key duration devices [count]</code>\nExample: <code>/key 24 1</code> or <code>/key 24 2 3</code>");
+        $this->createKeys([
+            'hours'   => $numbers[0],
+            'devices' => $numbers[1] ?? 1,
+            'count'   => $numbers[2] ?? 1,
+            'game'    => $game,
+        ]);
+    }
+
+    /**
+     * Validate, charge and create one or more keys.
+     *
+     * @param array{hours:int,devices:int,count:int,game:string} $request
+     */
+    private function createKeys(array $request): void
+    {
+        $user = $this->requireUser();
+        if (! $user) {
+            return;
+        }
+
+        $hours   = (int) ($request['hours'] ?? 0);
+        $devices = (int) ($request['devices'] ?? 1);
+        $count   = (int) ($request['count'] ?? 1);
+        $game    = (string) ($request['game'] ?? 'PUBG');
+
+        if ($game === 'BGMI') {
+            $game = 'PUBG';
+        }
+
+        if ($hours < 1) {
+            $this->reply("⏱ Kitne din ka key chahiye?\nExample: <i>1 din ka key 10 logo ke liye</i>");
 
             return;
         }
 
-        $duration = $numbers[0];
-        $devices  = $numbers[1] ?? 1;
-        $count    = $numbers[2] ?? 1;
-
-        if (! isset($this->prices[$duration])) {
-            $this->reply("❌ Unsupported duration. Use /prices to see the options.");
+        if ($hours > 87600) {
+            $this->reply('❌ Maximum duration is 3650 days.');
 
             return;
         }
 
-        if ($devices < 1 || $devices > 10) {
-            $this->reply('❌ Devices must be between 1 and 10.');
+        if ($devices < 1 || $devices > 500) {
+            $this->reply('❌ Devices 1 se 500 ke beech hone chahiye.');
 
             return;
         }
 
-        if ($count < 1 || $count > 10) {
-            $this->reply('❌ You can generate between 1 and 10 keys at a time.');
+        if ($count < 1 || $count > 50) {
+            $this->reply('❌ Ek baar me 1 se 50 keys ban sakti hain.');
 
             return;
         }
 
-        $unitPrice  = $this->prices[$duration] * $devices;
+        $unitPrice  = $this->priceFor($hours) * $devices;
         $totalPrice = $unitPrice * $count;
         $unlimited  = (int) $user->saldo >= 2000000000;
 
         if (! $unlimited && (int) $user->saldo < $totalPrice) {
-            $this->reply("❌ Insufficient balance.\n"
-                . "Needed: ₹" . number_format($totalPrice) . "\n"
-                . "Available: ₹" . number_format((int) $user->saldo));
+            $this->reply(
+                "❌ <b>INSUFFICIENT BALANCE</b>\n"
+                . $this->divider . "\n"
+                . "💸 Needed: ₹" . number_format($totalPrice) . "\n"
+                . "💵 Available: ₹" . number_format((int) $user->saldo) . "\n"
+                . $this->divider . "\n"
+                . "👑 Recharge: @KAMLESHMODZZ"
+            );
 
             return;
         }
@@ -489,7 +777,7 @@ class TelegramBot
                 $inserted = $db->table('keys_code')->insert([
                     'game'         => $game,
                     'user_key'     => $license,
-                    'duration'     => $duration,
+                    'duration'     => $hours,
                     'expired_date' => null,
                     'max_devices'  => $devices,
                     'devices'      => null,
@@ -508,7 +796,7 @@ class TelegramBot
                 $db->table('history')->insert([
                     'keys_id'    => $id,
                     'user_do'    => $user->username,
-                    'info'       => $game . '|' . substr($license, 0, 5) . '|' . $duration . '|' . $devices,
+                    'info'       => $game . '|' . substr($license, 0, 5) . '|' . $hours . '|' . $devices,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
@@ -532,23 +820,36 @@ class TelegramBot
         $fresh    = $db->table('users')->where('id_users', (int) $user->id_users)->get()->getRow();
         $newSaldo = $fresh ? (int) $fresh->saldo : (int) $user->saldo;
 
+        $this->reply($this->keyResultMessage($keys, $game, $hours, $devices, $totalPrice, $newSaldo, $unlimited));
+    }
+
+    private function keyResultMessage(array $keys, string $game, int $hours, int $devices, int $cost, int $balance, bool $unlimited): string
+    {
+        $count = count($keys);
         $lines = [
-            '✅ <b>' . $count . ' key' . ($count > 1 ? 's' : '') . ' generated</b>',
-            '🎮 ' . $game . ' • ⏱ ' . $this->durations[$duration] . ' • 📱 ' . $devices . ' device' . ($devices > 1 ? 's' : '') . ' each',
+            $this->divider,
+            $count === 1 ? '✅ <b>KEY GENERATED SUCCESSFULLY</b>' : '✅ <b>' . $count . ' KEYS GENERATED</b>',
+            $this->divider,
+            '🎮 <b>Game:</b> ' . ($game === 'PUBG' ? 'BGMI' : $game),
+            '⏱ <b>Duration:</b> ' . $this->durationLabel($hours),
+            '📱 <b>Limit:</b> ' . $devices . ' Device' . ($devices > 1 ? 's' : ''),
             '',
+            '🔑 <b>License Key' . ($count > 1 ? 's' : '') . ':</b>',
         ];
 
-        foreach ($keys as $key) {
-            $lines[] = '<code>' . $this->h($key) . '</code>';
+        foreach ($keys as $index => $key) {
+            // One key per line. Telegram lets users tap the code to copy.
+            $lines[] = ($count > 1 ? ($index + 1) . '. ' : '') . '<code>' . $this->h($key) . '</code>';
         }
 
-        $lines[] = '';
-        $lines[] = '💸 Cost: ₹' . number_format($totalPrice);
-        $lines[] = '💰 Balance: ' . ($unlimited ? 'Unlimited' : '₹' . number_format($newSaldo));
-        $lines[] = '';
-        $lines[] = '📲 The timer starts on the first device connect.';
+        $lines[] = '<i>👆 Tap a key to copy</i>';
+        $lines[] = $this->divider;
+        $lines[] = '💸 <b>Cost:</b> ₹' . number_format($cost);
+        $lines[] = '💰 <b>Remaining Balance:</b> ' . ($unlimited ? 'Unlimited' : '₹' . number_format($balance));
+        $lines[] = $this->divider;
+        $lines[] = '📲 <i>Timer starts on the first device connect.</i>';
 
-        $this->reply(implode("\n", $lines));
+        return implode("\n", $lines);
     }
 
     private function myKeys(array $args): void
@@ -579,28 +880,36 @@ class TelegramBot
         $total = $countBuilder->countAllResults();
 
         if (empty($rows)) {
-            $this->reply("🔑 No keys yet.\nCreate one with <code>/key 24 1</code>.");
+            $this->reply(
+                "🔑 <b>NO KEYS YET</b>\n\n"
+                . "Create one with:\n<code>1 din ka key 1 logo ke liye</code>\n\n"
+                . "or <code>/key 24 1</code>"
+            );
 
             return;
         }
 
-        $lines = ['🔑 <b>LATEST KEYS</b>' . ($global ? ' (all users)' : ''), ''];
+        $lines = [
+            '🔑 <b>MY LATEST KEYS</b>' . ($global ? ' <i>(all users)</i>' : ''),
+            '<i>Total: ' . number_format($total) . ' keys</i>',
+            $this->divider,
+        ];
 
         foreach ($rows as $row) {
-            $used    = $row->devices ? count(array_filter(explode(',', (string) $row->devices))) : 0;
-            $max     = (int) $row->max_devices;
-            $expiry  = empty($row->expired_date) ? 'not started' : $this->dateLabel($row->expired_date);
-            $status  = (int) $row->status === 1 ? '🟢' : '🔴';
-            $who     = $global ? ' • ' . $this->h($row->registrator) : '';
+            $used   = $row->devices ? count(array_filter(explode(',', (string) $row->devices))) : 0;
+            $max    = (int) $row->max_devices;
+            $expiry = empty($row->expired_date) ? 'not started' : $this->dateLabel($row->expired_date);
+            $status = (int) $row->status === 1 ? '🟢' : '🔴';
+            $who    = $global ? ' • ' . $this->h($row->registrator) : '';
 
-            $lines[] = $status . ' <code>' . $this->h($row->user_key) . '</code>'
-                . ' — ' . $this->durationLabel((int) $row->duration)
+            $lines[] = $status . ' <code>' . $this->h($row->user_key) . '</code>';
+            $lines[] = '   ' . $this->durationLabel((int) $row->duration)
                 . ' • ' . $used . '/' . $max . ' 📱'
                 . ' • ' . $expiry . $who;
         }
 
         if ($total > 10) {
-            $lines[] = '';
+            $lines[] = $this->divider;
             $lines[] = 'Showing 10 of ' . number_format($total) . ' keys.';
         }
 
@@ -646,8 +955,12 @@ class TelegramBot
             'updated_at'   => date('Y-m-d H:i:s'),
         ]);
 
-        $this->reply("✅ Key reset\n<code>" . $this->h($key->user_key) . "</code>\n"
-            . "Phone slots cleared and timer will restart on the next connect.");
+        $this->reply(
+            "✅ <b>KEY RESET</b>\n"
+            . $this->divider . "\n"
+            . "<code>" . $this->h($key->user_key) . "</code>\n\n"
+            . "Phone slots cleared. Timer will restart on the next connect."
+        );
     }
 
     private function deleteKey(array $args): void
@@ -680,7 +993,11 @@ class TelegramBot
 
         $this->db->table('keys_code')->where('id_keys', (int) $key->id_keys)->delete();
 
-        $this->reply("🗑 Deleted\n<code>" . $this->h($key->user_key) . '</code>');
+        $this->reply(
+            "🗑 <b>KEY DELETED</b>\n"
+            . $this->divider . "\n"
+            . "<code>" . $this->h($key->user_key) . '</code>'
+        );
     }
 
     private function stats(): void
@@ -717,7 +1034,8 @@ class TelegramBot
 
         $maintenance = $this->db->table('onoff')->where('id', 1)->get()->getRow();
 
-        $text = "📊 <b>PANEL STATS</b>\n"
+        $text = "📊 <b>PANEL STATISTICS</b>\n"
+            . $this->divider . "\n"
             . '👥 Users: <b>' . number_format($users) . "</b>\n"
             . '🔑 Keys: <b>' . number_format($keys) . "</b>\n"
             . '📱 Used keys: <b>' . number_format($used) . "</b>\n"
@@ -732,12 +1050,59 @@ class TelegramBot
                 [$user->username, '']
             )->getRow();
 
-            $text .= "\n\n<b>YOUR ACCOUNT</b>\n"
-                . '🔑 Your keys: <b>' . number_format($myKeys) . "</b> (" . number_format((int) ($myUsedRow->c ?? 0)) . " used)\n"
+            $text .= "\n" . $this->divider . "\n"
+                . "👤 <b>YOUR ACCOUNT</b>\n"
+                . '🔑 Your keys: <b>' . number_format($myKeys) . '</b> (' . number_format((int) ($myUsedRow->c ?? 0)) . " used)\n"
                 . '💰 Balance: ' . $this->saldoLabel((int) $user->saldo);
         }
 
+        $text .= "\n" . $this->divider . "\n👑 @KAMLESHMODZZ";
+
         $this->reply($text);
+    }
+
+    // ------------------------------------------------------------------
+    // Pricing
+    // ------------------------------------------------------------------
+
+    /**
+     * Price for one device for any duration in hours.
+     *
+     * Standard packs use the published price. Anything in between is
+     * interpolated between the nearest packs, so "10 din" or "45 din" work.
+     */
+    private function priceFor(int $hours): int
+    {
+        if (isset($this->prices[$hours])) {
+            return $this->prices[$hours];
+        }
+
+        $anchors = array_keys($this->prices);
+        sort($anchors);
+
+        $last = (int) end($anchors);
+
+        if ($hours > $last) {
+            $price = $this->prices[$last] * ($hours / $last);
+        } else {
+            $lower = (int) $anchors[0];
+            $upper = $last;
+
+            foreach ($anchors as $anchor) {
+                if ($anchor <= $hours) {
+                    $lower = (int) $anchor;
+                } else {
+                    $upper = (int) $anchor;
+                    break;
+                }
+            }
+
+            $lowPrice  = $this->prices[$lower];
+            $highPrice = $this->prices[$upper];
+            $price     = $lowPrice + ($hours - $lower) * ($highPrice - $lowPrice) / max(1, $upper - $lower);
+        }
+
+        return max(10, (int) (round($price / 10) * 10));
     }
 
     // ------------------------------------------------------------------
@@ -756,7 +1121,11 @@ class TelegramBot
     {
         $link = $this->getLink();
         if (! $link || empty($link->id_users)) {
-            $this->reply("🔗 No account linked.\nGenerate a code in the website <b>Settings</b> page, then use <code>/link CODE</code>.");
+            $this->reply(
+                "🔗 <b>NO ACCOUNT LINKED</b>\n\n"
+                . "Website <b>Settings</b> page se code generate karo, phir <code>/link CODE</code> bhejo.\n\n"
+                . "👑 @KAMLESHMODZZ"
+            );
 
             return null;
         }
@@ -882,15 +1251,22 @@ class TelegramBot
         return [
             'reply_markup' => [
                 'keyboard' => [
-                    [['text' => '/key 24 1'], ['text' => '/mykeys']],
-                    [['text' => '/balance'], ['text' => '/prices']],
-                    [['text' => '/stats'], ['text' => '/help']],
+                    [['text' => '1 Din • 1 Device'], ['text' => 'My Keys']],
+                    [['text' => 'Balance'], ['text' => 'Price List']],
+                    [['text' => 'Owner'], ['text' => 'Help']],
                 ],
-                'resize_keyboard'   => true,
-                'is_persistent'     => true,
-                'input_field_placeholder' => 'Use /help for commands',
+                'resize_keyboard'          => true,
+                'is_persistent'            => true,
+                'input_field_placeholder'  => 'Type: 1 din ka key 10 logo ke liye',
             ],
         ];
+    }
+
+    private function logoBlock(): string
+    {
+        return "<pre>╔════════════════════════╗\n"
+            . "║   KAMLESH VIP PANEL    ║\n"
+            . "╚════════════════════════╝</pre>";
     }
 
     private function durationLabel(int $hours): string
@@ -903,15 +1279,20 @@ class TelegramBot
             return 'Unknown';
         }
 
-        if ($hours < 24) {
-            return $hours . ' Hour' . ($hours > 1 ? 's' : '');
+        if ($hours >= 24 && $hours % 24 === 0) {
+            $days = (int) ($hours / 24);
+
+            return $days . ' Day' . ($days > 1 ? 's' : '');
         }
 
-        if ($hours % 24 === 0) {
-            return ($hours / 24) . ' Day' . ($hours > 24 ? 's' : '');
+        if ($hours > 24) {
+            $days = (int) floor($hours / 24);
+            $rest = $hours % 24;
+
+            return $days . ' Day' . ($days > 1 ? 's' : '') . ' ' . $rest . ' Hour' . ($rest > 1 ? 's' : '');
         }
 
-        return $hours . ' Hours';
+        return $hours . ' Hour' . ($hours > 1 ? 's' : '');
     }
 
     private function levelName(int $level): string

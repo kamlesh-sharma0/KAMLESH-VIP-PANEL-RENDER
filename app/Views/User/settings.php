@@ -139,6 +139,42 @@
       margin-right: 10px;
       vertical-align: middle;
     }
+
+    #telegram {
+      scroll-margin-top: 110px;
+    }
+
+    .tg-settings-card {
+      background: linear-gradient(145deg, rgba(15, 17, 26, 0.98), rgba(29, 10, 16, 0.98)) !important;
+      border: 1px solid rgba(255, 46, 77, 0.35) !important;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), 0 0 35px rgba(255, 46, 77, 0.12) !important;
+    }
+
+    .tg-settings-card .card-header {
+      background: linear-gradient(135deg, #FF2E4D, #8E1226) !important;
+      letter-spacing: 0.5px;
+    }
+
+    .tg-code {
+      letter-spacing: 10px;
+      color: #FF4D5E !important;
+      font-weight: 800;
+      text-shadow: 0 0 22px rgba(255, 46, 77, 0.55);
+    }
+
+    .tg-open-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #29A9EB, #1477A8) !important;
+      color: #fff !important;
+      text-decoration: none;
+    }
+
+    .tg-open-btn:hover {
+      color: #fff !important;
+      transform: translateY(-2px);
+    }
 </style>
 
 <div class="container py-5 animate__animated animate__fadeIn">
@@ -233,8 +269,8 @@
             </div>
         </div>
 
-        <div class="col-12">
-            <div class="settings-card animate__animated animate__fadeInUp">
+        <div class="col-12" id="telegram">
+            <div class="settings-card animate__animated animate__fadeInUp tg-settings-card">
                 <div class="card-header">
                     <i class="bi bi-telegram me-2"></i> Telegram Bot
                 </div>
@@ -242,9 +278,12 @@
                     <?php $tgCode = session()->getFlashdata('tg_code'); ?>
                     <?php if ($tgCode): ?>
                         <p class="mb-2">Send this code to <a href="https://t.me/<?= esc($tg_bot) ?>" target="_blank" rel="noopener">@<?= esc($tg_bot) ?></a>:</p>
-                        <div class="display-5 fw-bold mb-3" style="letter-spacing: 8px; color: #224abe;"><?= esc($tgCode) ?></div>
-                        <p class="mb-2">In Telegram send <code>/link <?= esc($tgCode) ?></code></p>
-                        <p class="text-muted small mb-0">Valid until <?= esc(session()->getFlashdata('tg_code_expires') ?: '10 minutes') ?>. Generating another code cancels this one.</p>
+                        <div class="display-5 fw-bold mb-3 tg-code"><?= esc($tgCode) ?></div>
+                        <p class="mb-3">In Telegram send <code>/link <?= esc($tgCode) ?></code></p>
+                        <a class="btn btn-submit tg-open-btn" href="https://t.me/<?= esc($tg_bot) ?>?start=<?= esc($tgCode) ?>" target="_blank" rel="noopener">
+                            <i class="bi bi-telegram me-2"></i> Open Telegram &amp; Link
+                        </a>
+                        <p class="text-muted small mt-3 mb-0">Valid until <?= esc(session()->getFlashdata('tg_code_expires') ?: '10 minutes') ?>. Generating another code cancels this one.</p>
                     <?php else: ?>
                         <p class="mb-3">
                             Link your panel account to the Telegram bot to generate keys, check device slots and manage your balance without opening the website.
@@ -275,6 +314,15 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {
+        // Scroll to the Telegram card when opened from the floating button
+        // or right after a link code is generated.
+        var tgCard = document.getElementById('telegram');
+        if (tgCard && (window.location.hash === '#telegram' || document.querySelector('.tg-code'))) {
+            setTimeout(function() {
+                tgCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 300);
+        }
+
         // Toggle password visibility
         document.querySelectorAll('.toggle-password').forEach(function(toggle) {
             toggle.addEventListener('click', function() {

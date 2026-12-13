@@ -103,7 +103,35 @@
     input::placeholder {
         color: #adb5bd;
     }
-    
+
+    /* The dark theme makes the input background dark; force a readable
+       text colour so typed usernames/passwords are always visible. */
+    #username,
+    #password {
+        color: #F8FAFC !important;
+        -webkit-text-fill-color: #F8FAFC !important;
+        caret-color: #FF2E4D !important;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+    }
+
+    #username::placeholder,
+    #password::placeholder {
+        color: #7C8494 !important;
+        -webkit-text-fill-color: #7C8494 !important;
+        font-weight: 400;
+    }
+
+    #username:-webkit-autofill,
+    #username:-webkit-autofill:hover,
+    #username:-webkit-autofill:focus,
+    #password:-webkit-autofill,
+    #password:-webkit-autofill:hover,
+    #password:-webkit-autofill:focus {
+        -webkit-text-fill-color: #F8FAFC !important;
+        caret-color: #FF2E4D !important;
+    }
+
     .footer {
         position: absolute;
         bottom: 0;

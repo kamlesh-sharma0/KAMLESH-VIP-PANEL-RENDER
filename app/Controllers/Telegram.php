@@ -112,6 +112,18 @@ class Telegram extends BaseController
                     $webhookUrl,
                     TelegramApi::envValue('TELEGRAM_WEBHOOK_SECRET')
                 );
+
+                if (! empty($result['ok'])) {
+                    $api->setMyCommands([
+                        ['command' => 'start',   'description' => 'Welcome & account status'],
+                        ['command' => 'key',     'description' => 'Generate keys'],
+                        ['command' => 'mykeys',  'description' => 'My latest keys'],
+                        ['command' => 'balance', 'description' => 'Balance & expiry'],
+                        ['command' => 'prices',  'description' => 'Price list'],
+                        ['command' => 'link',    'description' => 'Link panel account'],
+                        ['command' => 'help',    'description' => 'All commands'],
+                    ]);
+                }
                 break;
         }
 

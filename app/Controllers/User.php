@@ -316,6 +316,12 @@ class User extends BaseController
     public function settings()
     {
         $user = $this->user;
+
+        // Floating Telegram button opens settings?tg=1. Generate a fresh
+        // one-time code immediately so the user only has to tap "Open Telegram".
+        if (! $this->request->getPost() && $this->request->getGet('tg') && ! session()->getFlashdata('tg_code'))
+            return $this->telegram_link_code();
+
         if ($this->request->getPost('telegram_form'))
             return $this->telegram_link_code();
         if (($user->level == 1) || ($user->level == 2)) 

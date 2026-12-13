@@ -14,7 +14,10 @@ JSON connect API for the mod client.
   per-code usage counter plus a total.
 - Server page for maintenance mode, mod name, mod status and feature toggles.
 - Optional Telegram bot for generating/resetting keys, checking balance and
-  stats without opening the website.
+  stats without opening the website. Accepts plain Hindi/Hinglish requests
+  such as `1 din ka key 10 logo ke liye` and prices any custom duration.
+- Floating Telegram button on every logged-in page that opens a one-time
+  account link code and a direct "Open Telegram & Link" action.
 - Dark/red theme that stacks key cards on phones.
 
 ## Where it runs

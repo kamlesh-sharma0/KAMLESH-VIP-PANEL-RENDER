@@ -152,6 +152,17 @@ class TelegramApi
         return $this->call('deleteWebhook', ['drop_pending_updates' => false]);
     }
 
+    /**
+     * Keep the Telegram command menu short and premium.
+     */
+    public function setMyCommands(array $commands): array
+    {
+        return $this->call('setMyCommands', [
+            'commands' => $commands,
+            'scope'    => ['type' => 'default'],
+        ]);
+    }
+
     public function getWebhookInfo(): array
     {
         return $this->call('getWebhookInfo');
