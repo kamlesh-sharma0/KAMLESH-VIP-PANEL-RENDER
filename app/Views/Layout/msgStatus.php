@@ -149,7 +149,7 @@
             <div class="custom-alert custom-alert-secondary animate__animated animate__fadeInDown">
                 <div class="alert-content">
                     <i class="bi bi-person-check-fill alert-icon"></i>
-                    <div class="alert-message">Welcome <?= getName($user) ?></div>
+                    <div class="alert-message">Welcome <?= esc($user->username) ?></div>
                     <button type="button" class="alert-close" onclick="this.parentElement.parentElement.style.display='none'">
                         <i class="bi bi-x"></i>
                     </button>

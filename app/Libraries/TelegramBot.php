@@ -29,6 +29,10 @@ class TelegramBot
 
     private $firstName = '';
 
+    private $replyTo = null;
+
+    private $ownerId = '';
+
     private $schemaReady = false;
 
     private $prices = [
@@ -60,8 +64,9 @@ class TelegramBot
     public function __construct(?TelegramApi $api = null)
     {
         helper(['text', 'url', 'telegram']);
-        $this->api = $api ?: new TelegramApi();
-        $this->db  = db_connect();
+        $this->api     = $api ?: new TelegramApi();
+        $this->db      = db_connect();
+        $this->ownerId = TelegramApi::envValue('TELEGRAM_OWNER_ID', '8607810430');
     }
 
     public function handle(array $update): void
@@ -74,43 +79,51 @@ class TelegramBot
         $chat = $message['chat'] ?? [];
         $from = $message['from'] ?? [];
 
-        // Keep account credentials out of groups. Private chats only.
-        if (($chat['type'] ?? '') !== 'private' || ! empty($from['is_bot'])) {
-            return;
-        }
-
         $this->telegramId = (string) ($from['id'] ?? '');
         $this->chatId     = $chat['id'] ?? $this->telegramId;
         $this->text       = trim((string) ($message['text'] ?? $message['caption'] ?? ''));
         $this->firstName  = trim((string) ($from['first_name'] ?? ''));
+        $this->replyTo    = is_array($message['reply_to_message'] ?? null)
+            ? $message['reply_to_message']
+            : null;
 
         if ($this->telegramId === '') {
             return;
         }
 
         // Copy every incoming message to the owner first, even if the panel
-        // database is down or the sender is not allowed to use the bot.
-        try {
-            $this->notifyOwner($message, $from);
-        } catch (\Throwable $e) {
-            log_message('error', 'Telegram owner notify failed: {message}', ['message' => $e->getMessage()]);
+        // database is down or the sender is not allowed to use the bot. This
+        // runs before the private-chat check so group messages are forwarded too.
+        if (empty($from['is_bot'])) {
+            try {
+                $this->notifyOwner($message, $from);
+            } catch (\Throwable $e) {
+                log_message('error', 'Telegram owner notify failed: {message}', ['message' => $e->getMessage()]);
+            }
+        }
+
+        // Keep account credentials out of groups. Private chats only from here.
+        if (($chat['type'] ?? '') !== 'private' || ! empty($from['is_bot'])) {
+            return;
         }
 
         try {
             $this->ensureSchema();
 
-            $allowed = TelegramApi::envValue('TELEGRAM_ALLOWED_IDS');
-            if ($allowed !== '') {
-                $ids = array_map('trim', explode(',', $allowed));
-                if (! in_array($this->telegramId, $ids, true)) {
-                    $this->reply('⛔ This bot is private.');
+            if (! $this->isOwner()) {
+                $allowed = TelegramApi::envValue('TELEGRAM_ALLOWED_IDS');
+                if ($allowed !== '') {
+                    $ids = array_map('trim', explode(',', $allowed));
+                    if (! in_array($this->telegramId, $ids, true)) {
+                        $this->reply('⛔ This bot is private.');
 
-                    return;
+                        return;
+                    }
                 }
             }
 
             if ($this->text === '') {
-                $this->reply('📎 Text ya neeche ka button bhejo.');
+                $this->reply('📎 Text bhejo.');
 
                 return;
             }
@@ -118,6 +131,14 @@ class TelegramBot
             if (! $this->touchCommand($this->text)) {
                 return;
             }
+
+            // Owner replied to the broadcast prompt with the message to send.
+            if ($this->isOwner() && $this->isBroadcastPromptReply()) {
+                $this->broadcast($this->text);
+
+                return;
+            }
+
             $this->route();
         } catch (\Throwable $e) {
             log_message('error', 'Telegram bot error: {message}', ['message' => $e->getMessage()]);
@@ -130,14 +151,36 @@ class TelegramBot
      */
     private function notifyOwner(array $message, array $from): void
     {
-        $ownerId = TelegramApi::envValue('TELEGRAM_OWNER_ID', '8607810430');
+        $ownerId = $this->ownerId;
 
         if ($ownerId === '' || $this->telegramId === $ownerId) {
             return;
         }
 
-        $body = trim((string) ($message['text'] ?? $message['caption'] ?? ''));
-        $body = $body === '' ? '[media / no text]' : mb_substr($body, 0, 500);
+        // Send the original text/photo/file first so the owner sees exactly
+        // what came in, then a short summary with sender details.
+        $mediaTypes = [
+            'photo', 'video', 'document', 'audio', 'voice', 'video_note',
+            'sticker', 'animation', 'location', 'contact', 'poll', 'dice',
+        ];
+
+        $media = '';
+        foreach ($mediaTypes as $type) {
+            if (isset($message[$type])) {
+                $media = $type;
+                break;
+            }
+        }
+
+        if ($media !== '' && ! empty($message['message_id'])) {
+            $this->api->copyMessage($ownerId, $message['chat']['id'] ?? $this->chatId, $message['message_id']);
+        }
+
+        $body = trim((string) ($message['text'] ?? ''));
+        if ($body === '') {
+            $body = $media !== '' ? '[' . $media . ']' : '[media / no text]';
+        }
+        $body = mb_substr($body, 0, 500);
 
         $name     = trim(((string) ($from['first_name'] ?? '')) . ' ' . ((string) ($from['last_name'] ?? '')));
         $username = (string) ($from['username'] ?? '');
@@ -161,7 +204,84 @@ class TelegramBot
             $lines[] = '🔗 Panel: <b>' . $this->h($link->username) . '</b>';
         }
 
-        $this->api->sendMessage($ownerId, implode("\n", $lines), ['disable_notification' => true]);
+        $this->api->sendMessage($ownerId, implode("\n", $lines));
+    }
+
+    /**
+     * Only the configured owner Telegram ID may broadcast.
+     */
+    private function isOwner(): bool
+    {
+        return $this->ownerId !== '' && $this->telegramId === $this->ownerId;
+    }
+
+    /**
+     * True when the owner replies to the "Broadcast" prompt. This keeps the
+     * flow button-based: tap Broadcast, then reply with the message.
+     */
+    private function isBroadcastPromptReply(): bool
+    {
+        if (! is_array($this->replyTo)) {
+            return false;
+        }
+
+        $fromBot = ! empty($this->replyTo['from']['is_bot']);
+        $prompt  = (string) ($this->replyTo['text'] ?? '');
+
+        return $fromBot && stripos($prompt, 'broadcast') !== false;
+    }
+
+    /**
+     * Send one message to every linked private chat. Owner only.
+     */
+    private function broadcast(string $message): void
+    {
+        if (! $this->isOwner()) {
+            $this->reply('❌ Sirf owner broadcast kar sakta hai.');
+
+            return;
+        }
+
+        $message = trim($message);
+        if ($message === '') {
+            $this->reply('📢 Broadcast ke liye message likho.');
+
+            return;
+        }
+
+        $rows = $this->db->table('telegram_links')
+            ->select('telegram_id')
+            ->get()
+            ->getResult();
+
+        if (empty($rows)) {
+            $this->reply('📢 Abhi koi linked user nahi hai.');
+
+            return;
+        }
+
+        $sent   = 0;
+        $failed = 0;
+
+        foreach ($rows as $row) {
+            $result = $this->api->sendMessage($row->telegram_id, $message);
+
+            if (! empty($result['ok'])) {
+                $sent++;
+            } else {
+                $failed++;
+            }
+
+            // Telegram allows about 30 messages per second.
+            usleep(50000);
+        }
+
+        $this->reply(
+            "📢 <b>BROADCAST DONE</b>\n"
+            . $this->divider . "\n"
+            . '✅ Sent: <b>' . number_format($sent) . "</b>\n"
+            . '❌ Failed: <b>' . number_format($failed) . '</b>'
+        );
     }
 
     private function route(): void
@@ -239,12 +359,12 @@ class TelegramBot
                 $this->stats();
                 break;
 
+            case '/broadcast':
+                $this->broadcast(implode(' ', $args));
+                break;
+
             default:
-                $this->reply(
-                    "❓ <b>Samajh nahi aaya</b>\n\n"
-                    . "Neeche ke buttons use karo, ya seedha likho:\n"
-                    . "<i>1 din ka key 10 logo ke liye</i>"
-                );
+                $this->reply("❓ Samajh nahi aaya. Neeche ke buttons use karo.");
         }
     }
 
@@ -255,6 +375,26 @@ class TelegramBot
     private function naturalLanguage(string $text): void
     {
         $lower = mb_strtolower($text);
+
+        // Owner-only broadcast controls.
+        if ($this->isOwner()) {
+            if (strpos($lower, '📢') !== false && stripos($lower, 'broadcast') !== false) {
+                $this->reply(
+                    "📢 <b>BROADCAST</b>\n\n"
+                    . "Is message ka reply karke apna message bhejo.\n"
+                    . "Wo sabhi linked users ko chala jayega.",
+                    ['reply_markup' => ['force_reply' => true, 'input_field_placeholder' => 'Broadcast message']]
+                );
+
+                return;
+            }
+
+            if (preg_match('/^(?:broadcast|bcast)\s+(.+)$/isu', $text, $match)) {
+                $this->broadcast($match[1]);
+
+                return;
+            }
+        }
 
         if (preg_match('/\b(help|menu|madad|commands?)\b/u', $lower)) {
             $this->help(false);
@@ -308,20 +448,14 @@ class TelegramBot
         if (preg_match('/\b(key|keys|license|licence|chahiye|chaiye|nikal|banao|bana|generate|create)\b/iu', $text)) {
             $this->reply(
                 "🔑 <b>KEY CHAHIYE?</b>\n\n"
-                . "Bas itna bata do:\n"
-                . "• Kitne din ka? (1 din, 7 din, 30 din)\n"
-                . "• Kitne logo ke liye?\n\n"
-                . "Example: <i>1 din ka key 10 logo ke liye</i>"
+                . "Kitne din ka? Kitne logo ke liye?\n"
+                . "Bas yahi likh do."
             );
 
             return;
         }
 
-        $this->reply(
-            "👋 <b>Main aapki kaise madad kar sakta hoon?</b>\n\n"
-            . "Seedha likho: <i>1 din ka key 5 logo ke liye</i>\n"
-            . "Ya neeche ke buttons use karo."
-        );
+        $this->reply("👋 Neeche ke buttons use karo.");
     }
 
     /**
@@ -406,25 +540,31 @@ class TelegramBot
 
     private function help(bool $welcome = false): void
     {
+        // The bot uses buttons; remove any old slash-command menu on /start.
+        if ($welcome && $this->isOwner()) {
+            $this->api->deleteMyCommands();
+        }
+
         $link = $this->getLink();
         $who  = $link && $link->username
             ? '✅ Linked account: <b>' . $this->h($link->username) . '</b>'
             : '🔗 Account link nahi hai. Panel me Telegram logo tap karo aur apna Chat ID daalo.';
 
+        // Welcome the sender by their Telegram name; fall back to the linked
+        // panel account so a wrong (owner) name is never shown.
+        $displayName = $this->firstName;
+        if ($displayName === '' && $link && ! empty($link->username)) {
+            $displayName = (string) $link->username;
+        }
+
         $heading = $welcome
-            ? '👋 Welcome' . ($this->firstName !== '' ? ', ' . $this->h($this->firstName) : '') . '!'
+            ? '👋 Welcome' . ($displayName !== '' ? ', ' . $this->h($displayName) : '') . '!'
             : '❓ Madad';
 
         $text = $heading . "\n\n"
             . 'Aapka Chat ID: <code>' . $this->h($this->telegramId) . "</code>\n"
             . $who . "\n\n"
-            . "Neeche ke buttons dabao:\n"
-            . "🔑 Key banao — nayi key\n"
-            . "📋 Meri Keys — purani keys\n"
-            . "💰 Balance — balance aur expiry\n"
-            . "💵 Rate List — price list\n"
-            . "👑 Owner — recharge ya help\n\n"
-            . "Ya seedha likho: <i>1 din ka key 10 logo ke liye</i>";
+            . "Neeche ke buttons dabao.";
 
         $this->reply($text, $this->keyboard());
     }
@@ -444,11 +584,7 @@ class TelegramBot
             '🗓 <b>30 Days</b> — ₹1,500',
             '🗓 <b>60 Days</b> — ₹2,500',
             $this->divider,
-            '✨ <b>CUSTOM DURATION</b>',
-            'Kisi bhi din ke liye key ban sakti hai — price automatic calculate hota hai.',
-            '',
-            'Example: <i>10 din ka key 5 logo ke liye</i>',
-            '',
+            '✨ Kisi bhi din ke liye key ban sakti hai.',
             '👑 <b>Owner:</b> @KAMLESHMODZZ',
         ];
 
@@ -475,15 +611,13 @@ class TelegramBot
             '🔗 <b>ACCOUNT LINK</b>',
             '',
             'Aapka Chat ID: <code>' . $this->h($this->telegramId) . '</code>',
-            '<i>Number tap karke copy karo.</i>',
             '',
         ];
 
         if ($link && ! empty($link->username)) {
-            $lines[] = '✅ Ye chat pehle se linked hai: <b>' . $this->h($link->username) . '</b>';
+            $lines[] = '✅ Linked: <b>' . $this->h($link->username) . '</b>';
         } else {
-            $lines[] = 'Panel kholo → Telegram logo tap karo → Chat ID daalo → Link dabao.';
-            $lines[] = 'Bas, uske baad bot kaam karega.';
+            $lines[] = 'Panel me Telegram logo tap karke ye Chat ID daal do.';
         }
 
         $lines[] = '';
@@ -683,11 +817,9 @@ class TelegramBot
 
         if ($unknown || count($numbers) < 1 || count($numbers) > 3) {
             $this->reply(
-                "📝 <b>KEY FORMAT</b>\n\n"
-                . "<b>/key</b> duration devices [keys]\n\n"
-                . "• <b>/key</b> 24 1 — 1 Day, 1 Device\n"
-                . "• <b>/key</b> 72 5 2 — 3 Days, 5 Devices, 2 Keys\n\n"
-                . "✨ Ya simple likho:\n<i>1 din ka key 10 logo ke liye</i>"
+                "📝 <b>KEY BANAO</b>\n\n"
+                . "Kitne din ka? Kitne logo ke liye?\n"
+                . "Bas yahi likh do."
             );
 
             return;
@@ -723,7 +855,7 @@ class TelegramBot
         }
 
         if ($hours < 1) {
-            $this->reply("⏱ Kitne din ka key chahiye?\nExample: <i>1 din ka key 10 logo ke liye</i>");
+            $this->reply('⏱ Kitne din ka key chahiye?');
 
             return;
         }
@@ -894,11 +1026,7 @@ class TelegramBot
         $total = $countBuilder->countAllResults();
 
         if (empty($rows)) {
-            $this->reply(
-                "🔑 <b>NO KEYS YET</b>\n\n"
-                . "Create one with:\n<code>1 din ka key 1 logo ke liye</code>\n\n"
-                . "or <code>/key 24 1</code>"
-            );
+            $this->reply("🔑 Abhi koi key nahi hai.\n\n🔑 Key banao button dabao.");
 
             return;
         }
@@ -939,7 +1067,7 @@ class TelegramBot
 
         $keyCode = trim((string) ($args[0] ?? ''));
         if ($keyCode === '') {
-            $this->reply('Usage: <code>/reset KEY</code>');
+            $this->reply('Key bhejo jise reset karna hai.');
 
             return;
         }
@@ -986,7 +1114,7 @@ class TelegramBot
 
         $keyCode = trim((string) ($args[0] ?? ''));
         if ($keyCode === '') {
-            $this->reply('Usage: <code>/delete KEY</code>');
+            $this->reply('Key bhejo jise delete karna hai.');
 
             return;
         }
@@ -1137,8 +1265,7 @@ class TelegramBot
         if (! $link || empty($link->id_users)) {
             $this->reply(
                 "🔗 <b>ACCOUNT LINK NAHI HAI</b>\n\n"
-                . "Panel kholo → Telegram logo tap karo → apna Chat ID daalo → Link dabao.\n"
-                . "Uske baad yahan se key bana sakte ho.\n\n"
+                . "Panel me Telegram logo tap karke Chat ID daalo.\n\n"
                 . "👑 @KAMLESHMODZZ"
             );
 
@@ -1236,16 +1363,22 @@ class TelegramBot
 
     private function keyboard(): array
     {
+        $rows = [
+            [['text' => '🔑 Key banao'], ['text' => '📋 Meri Keys']],
+            [['text' => '💰 Balance'], ['text' => '💵 Rate List']],
+            [['text' => '👑 Owner'], ['text' => '❓ Help']],
+        ];
+
+        if ($this->isOwner()) {
+            $rows[] = [['text' => '📢 Broadcast']];
+        }
+
         return [
             'reply_markup' => [
-                'keyboard' => [
-                    [['text' => '🔑 Key banao'], ['text' => '📋 Meri Keys']],
-                    [['text' => '💰 Balance'], ['text' => '💵 Rate List']],
-                    [['text' => '👑 Owner'], ['text' => '❓ Help']],
-                ],
+                'keyboard'                 => $rows,
                 'resize_keyboard'          => true,
                 'is_persistent'            => true,
-                'input_field_placeholder'  => 'Likho: 1 din ka key 10 logo ke liye',
+                'input_field_placeholder'  => 'Message likho',
             ],
         ];
     }

@@ -16,6 +16,7 @@ JSON connect API for the mod client.
 - Optional Telegram bot for generating/resetting keys, checking balance and
   stats without opening the website. Accepts plain Hindi/Hinglish requests
   such as `1 din ka key 10 logo ke liye` and prices any custom duration.
+  Owner-only **Broadcast** button sends one message to every linked chat.
 - Floating Telegram button on every logged-in page that opens a link popup:
   enter the numeric Chat ID to link, or press "Bot kholo" and Start once for
   automatic linking through a one-time deep-link code. Every incoming bot

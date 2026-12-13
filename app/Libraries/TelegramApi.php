@@ -161,13 +161,25 @@ class TelegramApi
     }
 
     /**
-     * Keep the Telegram command menu short and premium.
+     * Copy a message (text, photo, file, …) to another chat without the
+     * "Forwarded from" header.
      */
-    public function setMyCommands(array $commands): array
+    public function copyMessage($chatId, $fromChatId, $messageId): array
     {
-        return $this->call('setMyCommands', [
-            'commands' => $commands,
-            'scope'    => ['type' => 'default'],
+        return $this->call('copyMessage', [
+            'chat_id'      => $chatId,
+            'from_chat_id' => $fromChatId,
+            'message_id'   => $messageId,
+        ]);
+    }
+
+    /**
+     * Remove the slash-command menu. The bot uses its keyboard buttons instead.
+     */
+    public function deleteMyCommands(): array
+    {
+        return $this->call('deleteMyCommands', [
+            'scope' => ['type' => 'default'],
         ]);
     }
 

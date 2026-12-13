@@ -401,8 +401,6 @@
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="mb-2">Apna Telegram Chat ID daalo aur Link dabao. Uske baad bot kaam karega.</p>
-
                     <?php if ($kmTgMsg): ?>
                         <div class="alert alert-<?= esc(session()->getFlashdata('tg_msg_type') ?: 'info') ?> py-2 mb-3" role="alert">
                             <?= esc($kmTgMsg) ?>
@@ -415,19 +413,18 @@
                         <div class="input-group mb-3">
                             <input type="text" name="telegram_chat_id" id="km_tg_chat_id" class="form-control"
                                    inputmode="numeric" pattern="[0-9]*" maxlength="20" autocomplete="off"
-                                   placeholder="Chat ID (sirf numbers)" required>
+                                   placeholder="Chat ID" required>
                         </div>
                         <button type="submit" class="btn km-tg-btn w-100">
                             <i class="bi bi-link-45deg me-1"></i> Link karo
                         </button>
                     </form>
 
-                    <p class="small text-center my-3 mb-2">ya</p>
-
-                    <a class="btn km-tg-btn w-100" href="<?= site_url('telegram/auto') ?>">
-                        <i class="bi bi-telegram me-1"></i> Bot kholo aur Start dabao
-                    </a>
-                    <p class="small mt-3 mb-0">Chat ID nahi pata? Upar wala button dabao — bot khud link ho jayega.</p>
+                    <p class="small mt-3 mb-0">
+                        Chat ID bot ke welcome message me milta hai.
+                        <a class="text-info" target="_blank" rel="noopener"
+                           href="https://t.me/<?= esc(\App\Libraries\TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot')) ?>">Bot kholo</a>
+                    </p>
                 </div>
             </div>
         </div>

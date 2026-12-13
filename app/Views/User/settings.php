@@ -351,41 +351,19 @@
                         </div>
                     <?php endif; ?>
 
-                    <p class="mb-3">
-                        Link your panel account to the Telegram bot to generate keys, check device slots and manage your balance without opening the website.
-                    </p>
-
                     <?php if (! empty($tg_link)): ?>
                         <div class="tg-linked-box mb-4">
                             <i class="bi bi-check2-circle"></i>
                             <span>Linked to Chat ID <b><?= esc($tg_link->telegram_id) ?></b></span>
-                            <?php if (! empty($tg_link->linked_at)): ?>
-                                <small>since <?= esc(date('d M Y', strtotime($tg_link->linked_at))) ?></small>
-                            <?php endif; ?>
                         </div>
                     <?php endif; ?>
-
-                    <div class="tg-steps mb-3">
-                        <div class="tg-step">
-                            <span class="tg-step-num">1</span>
-                            <span>Neeche <b>Bot kholo</b> dabao aur Telegram me <b>Start</b> dabao — account khud link ho jayega.</span>
-                        </div>
-                        <div class="tg-step">
-                            <span class="tg-step-num">2</span>
-                            <span>Ya apna <b>Chat ID</b> neeche daal kar <b>Link</b> dabao.</span>
-                        </div>
-                    </div>
-
-                    <a class="btn btn-submit tg-open-btn mb-4" href="<?= site_url('telegram/auto') ?>">
-                        <i class="bi bi-telegram me-2"></i> Bot kholo (auto link)
-                    </a>
 
                     <?= form_open() ?>
                     <input type="hidden" name="telegram_chat_form" value="1">
                     <div class="input-group tg-chat-input">
                         <input type="text" name="telegram_chat_id" id="telegram_chat_id" class="form-control"
                                inputmode="numeric" pattern="[0-9]*" maxlength="20" autocomplete="off"
-                               placeholder="Enter your Telegram Chat ID"
+                               placeholder="Chat ID"
                                value="<?= esc($tg_link->telegram_id ?? '') ?>">
                         <span class="input-icon"><i class="bi bi-hash"></i></span>
                     </div>
@@ -394,7 +372,11 @@
                     </button>
                     <?= form_close() ?>
 
-                    <p class="text-muted small mt-3 mb-0">Chat ID sirf numbers me hota hai (e.g. 8607810430). Kabhi bhi apna website password mat bhejna.</p>
+                    <p class="text-muted small mt-3 mb-0">
+                        Chat ID bot ke welcome message me milta hai.
+                        <a class="text-info" target="_blank" rel="noopener"
+                           href="https://t.me/<?= esc($tg_bot) ?>">Bot kholo</a>
+                    </p>
                 </div>
             </div>
         </div>

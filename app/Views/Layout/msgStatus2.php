@@ -18,7 +18,7 @@
             </div>
         <?php else : ?>
             <div class="alert alert-secondary fade show" role="alert">
-                Welcome <?= getName($user) ?>
+                Welcome <?= esc($user->username) ?>
             </div>
         <?php endif; ?>
     <?php else : ?>

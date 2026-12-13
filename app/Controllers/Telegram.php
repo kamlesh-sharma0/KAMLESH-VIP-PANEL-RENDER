@@ -114,14 +114,8 @@ class Telegram extends BaseController
                 );
 
                 if (! empty($result['ok'])) {
-                    $api->setMyCommands([
-                        ['command' => 'start',   'description' => 'Welcome & account status'],
-                        ['command' => 'key',     'description' => 'Nayi key banao'],
-                        ['command' => 'mykeys',  'description' => 'Meri latest keys'],
-                        ['command' => 'balance', 'description' => 'Balance & expiry'],
-                        ['command' => 'prices',  'description' => 'Price list'],
-                        ['command' => 'help',    'description' => 'Madad'],
-                    ]);
+                    // Buttons are enough; no slash-command menu in the bot.
+                    $api->deleteMyCommands();
                 }
                 break;
         }
