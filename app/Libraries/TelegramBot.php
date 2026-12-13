@@ -264,7 +264,12 @@ class TelegramBot
         $failed = 0;
 
         foreach ($rows as $row) {
-            $result = $this->api->sendMessage($row->telegram_id, $message);
+            // Plain text only: owner may type < or & which would break HTML.
+            $result = $this->api->call('sendMessage', [
+                'chat_id'                  => $row->telegram_id,
+                'text'                     => $message,
+                'disable_web_page_preview' => true,
+            ]);
 
             if (! empty($result['ok'])) {
                 $sent++;
