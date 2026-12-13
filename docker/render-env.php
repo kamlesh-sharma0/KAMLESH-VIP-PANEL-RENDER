@@ -49,7 +49,8 @@ $lines = [
     'database.default.charset = utf8',
     'database.default.sslmode = require',
     'database.default.DBDebug = false',
-    'session.driver = CodeIgniter\\Session\\Handlers\\FileHandler',
+    'app.sessionDriver = CodeIgniter\\Session\\Handlers\\DatabaseHandler',
+    'app.sessionSavePath = ci_sessions',
     'cookie.secure = true',
 ];
 
