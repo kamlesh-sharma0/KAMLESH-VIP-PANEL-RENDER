@@ -772,16 +772,24 @@ const button = document.querySelector('button'),
         // The mod always sends game=PUBG; loader keys are labelled BGMI/etc.
         // Both panels use the same licence catalogue, so accept any label.
         $maxDevices = max(1, (int) ($row['max_devices'] ?? 1));
+        include('conn.php');
+        $deviceKey = 'mod_devices_' . (int) $row['id'];
+        $escapedKey = mysqli_real_escape_string($conn, $deviceKey);
+        $serialResult = mysqli_query($conn, "SELECT svalue FROM kvl_settings WHERE skey = '$escapedKey'");
+        $serialRow = $serialResult ? mysqli_fetch_assoc($serialResult) : null;
         $devices = array_values(array_filter(
-            array_map('trim', explode(',', (string) ($row['devices'] ?? ''))),
-            static fn (string $d): bool => $d !== '' && $d !== '0'
+            array_map('trim', explode(',', (string) ($serialRow['svalue'] ?? ''))),
+            static fn (string $d): bool => $d !== ''
         ));
+        // kvl_keys.devices is an integer count; older rows may already have slots used.
+        $used = max(count($devices), (int) ($row['devices'] ?? 0));
         $addDevice = !in_array($sDev, $devices, true);
         if ($addDevice) {
-            if (count($devices) >= $maxDevices) {
+            if ($used >= $maxDevices) {
                 return ['status' => false, 'reason' => 'KEY SLOTS FULL!!'];
             }
             $devices[] = $sDev;
+            $used++;
         }
 
         $time = new \CodeIgniter\I18n\Time();
@@ -797,20 +805,29 @@ const button = document.querySelector('button'),
             return ['status' => false, 'reason' => 'KEY EXPIRED'];
         }
         if ($addDevice) {
-            $updates['devices'] = implode(',', $devices);
+            $updates['devices'] = (string) $used;
         }
 
-        include('conn.php');
-        if ($updates !== [] && isset($conn) && $conn) {
-            $sets = [];
-            foreach ($updates as $column => $value) {
-                $sets[] = $column . " = '" . mysqli_real_escape_string($conn, (string) $value) . "'";
+        if (isset($conn) && $conn) {
+            if ($addDevice) {
+                $escapedDevices = mysqli_real_escape_string($conn, implode(',', $devices));
+                mysqli_query(
+                    $conn,
+                    "INSERT INTO kvl_settings (skey, svalue) VALUES ('$escapedKey', '$escapedDevices') " .
+                    'ON CONFLICT (skey) DO UPDATE SET svalue = EXCLUDED.svalue'
+                );
             }
-            mysqli_query(
-                $conn,
-                'UPDATE kvl_keys SET ' . implode(', ', $sets) .
-                ' WHERE id = ' . (int) $row['id']
-            );
+            if ($updates !== []) {
+                $sets = [];
+                foreach ($updates as $column => $value) {
+                    $sets[] = $column . " = '" . mysqli_real_escape_string($conn, (string) $value) . "'";
+                }
+                mysqli_query(
+                    $conn,
+                    'UPDATE kvl_keys SET ' . implode(', ', $sets) .
+                    ' WHERE id = ' . (int) $row['id']
+                );
+            }
         }
 
         $real = "$game-$uKey-$sDev-$this->staticWords";
