@@ -774,7 +774,7 @@ const button = document.querySelector('button'),
         $maxDevices = max(1, (int) ($row['max_devices'] ?? 1));
         $devices = array_values(array_filter(
             array_map('trim', explode(',', (string) ($row['devices'] ?? ''))),
-            static fn (string $d): bool => $d !== ''
+            static fn (string $d): bool => $d !== '' && $d !== '0'
         ));
         $addDevice = !in_array($sDev, $devices, true);
         if ($addDevice) {
