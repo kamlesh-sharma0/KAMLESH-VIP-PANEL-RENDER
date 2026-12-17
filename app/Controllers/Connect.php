@@ -660,6 +660,8 @@ const button = document.querySelector('button'),
                             if ($devicesAdd) {
                                 if (is_array($devicesAdd)) {
                                     $model->update($id_keys, $devicesAdd);
+                                    // Loader UI reads kvl_keys.devices as the usage counter.
+                                    $this->syncLoaderUsage($uKey, $sDev);
                                 }
                                 // ? game-user_key-serial-word di line 15
                                 $real = "$game-$uKey-$sDev-$this->staticWords";
@@ -708,6 +710,45 @@ const button = document.querySelector('button'),
             }
         }
         return $this->response->setJSON($data);
+    }
+
+    /**
+     * Mirror a legacy keys_code device use into the loader catalogue so the
+     * VIP Loader panel shows the correct used count instead of 0.
+     */
+    private function syncLoaderUsage(string $code, string $serial): void
+    {
+        include('conn.php');
+        if (!isset($conn) || !$conn) {
+            return;
+        }
+        $esc = mysqli_real_escape_string($conn, $code);
+        $res = mysqli_query($conn, "SELECT id, devices FROM kvl_keys WHERE code = '$esc' LIMIT 1");
+        $row = $res ? mysqli_fetch_assoc($res) : null;
+        if (!$row) {
+            return;
+        }
+
+        $id = (int) $row['id'];
+        $skey = 'mod_devices_' . $id;
+        $escKey = mysqli_real_escape_string($conn, $skey);
+        $r = mysqli_query($conn, "SELECT svalue FROM kvl_settings WHERE skey = '$escKey'");
+        $v = $r ? mysqli_fetch_assoc($r) : null;
+        $list = array_values(array_filter(
+            array_map('trim', explode(',', (string) ($v['svalue'] ?? ''))),
+            static fn (string $d): bool => $d !== ''
+        ));
+        if (!in_array($serial, $list, true)) {
+            $list[] = $serial;
+        }
+        $val = mysqli_real_escape_string($conn, implode(',', $list));
+        mysqli_query(
+            $conn,
+            "INSERT INTO kvl_settings (skey, svalue) VALUES ('$escKey', '$val') " .
+            'ON CONFLICT (skey) DO UPDATE SET svalue = EXCLUDED.svalue'
+        );
+        $used = max(count($list), (int) ($row['devices'] ?? 0));
+        mysqli_query($conn, "UPDATE kvl_keys SET devices = $used, status = 'active' WHERE id = $id");
     }
 
     /**
