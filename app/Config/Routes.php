@@ -34,6 +34,15 @@ $routes->setAutoRoute(false);
 $routes->get('dbg', 'Auth::index');
 $routes->get('logout', 'Auth::logout');
 $routes->get('dashboard', 'User::index');
+
+// Alternate deployment (kamlesh-site.onrender.com) shows the public landing at
+// "/". The original panel keeps its login page at "/" when this flag is unset.
+if (getenv('LANDING_HOME')) {
+	$routes->get('/', function () {
+		return \Config\Services::response()->setBody(file_get_contents(FCPATH . 'landing.html'));
+	});
+}
+
 $routes->match(['get', 'post'], '/', 'Auth::login');
 $routes->match(['get', 'post'], 'login', 'Auth::login');
 $routes->match(['get', 'post'], 'register', 'Auth::register');//Server
