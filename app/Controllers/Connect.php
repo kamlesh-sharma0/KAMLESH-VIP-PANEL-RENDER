@@ -693,13 +693,160 @@ const button = document.querySelector('button'),
                         }
                     }
                 } else {
-                    $data = [
-                        'status' => false,
-                        'reason' => 'WRONG KEY!!'
-                    ];
+                    // A key generated in the VIP Loader panel lives in kvl_keys,
+                    // not in keys_code. Accept it here so the native mod can use it.
+                    $loaderKey = $this->resolveLoaderKey($uKey);
+                    if ($loaderKey === null) {
+                        $data = [
+                            'status' => false,
+                            'reason' => 'WRONG KEY!!'
+                        ];
+                    } else {
+                        $data = $this->connectLoaderKey($game, $uKey, $sDev, $loaderKey);
+                    }
                 }
             }
         }
         return $this->response->setJSON($data);
+    }
+
+    /**
+     * Find a key created by the VIP Loader panel (same Neon database).
+     */
+    private function resolveLoaderKey(string $uKey): ?array
+    {
+        include('conn.php');
+        if (!isset($conn) || !$conn) {
+            return null;
+        }
+        $escaped = mysqli_real_escape_string($conn, $uKey);
+        $sql = "SELECT id, code, game, plan_label, devices, max_devices, status, expires_at
+                  FROM kvl_keys WHERE code = '$escaped' LIMIT 1";
+        $result = mysqli_query($conn, $sql);
+        if (!$result) {
+            return null;
+        }
+        $row = mysqli_fetch_assoc($result);
+        return is_array($row) ? $row : null;
+    }
+
+    /**
+     * Turn a loader-plan label into hours. Unknown labels default to 24h.
+     */
+    private function loaderPlanHours(string $label): int
+    {
+        $label = strtolower(trim($label));
+        if ($label === '' || strpos($label, 'lifetime') !== false) {
+            return 0;
+        }
+        if (preg_match('/^\s*(\d+)\s*h(?:ours?)?\b/i', $label, $m)) {
+            return max(1, (int) $m[1]);
+        }
+        if (preg_match('/(\d+)\s*(day|week|month)/i', $label, $m)) {
+            $n = max(1, (int) $m[1]);
+            $unit = strtolower($m[2]);
+            if ($unit === 'week') return $n * 168;
+            if ($unit === 'month') return $n * 720;
+            return $n * 24;
+        }
+        if (preg_match('/^\s*(\d+)\s*$/', $label, $m)) {
+            return max(1, (int) $m[1]);
+        }
+        return 24;
+    }
+
+    /**
+     * Authorize a VIP Loader key and return the exact payload the mod reads:
+     * status, data.token, data.rng and data.EXP.
+     */
+    private function connectLoaderKey(string $game, string $uKey, string $sDev, array $row): array
+    {
+        $status = strtolower(trim((string) ($row['status'] ?? '')));
+        if ($status === 'expired') {
+            return ['status' => false, 'reason' => 'KEY EXPIRED'];
+        }
+        if (!in_array($status, ['active', 'unused'], true)) {
+            return ['status' => false, 'reason' => 'USER BLOCKED'];
+        }
+
+        // The mod always sends game=PUBG; loader keys are labelled BGMI/etc.
+        // Both panels use the same licence catalogue, so accept any label.
+        $maxDevices = max(1, (int) ($row['max_devices'] ?? 1));
+        $devices = array_values(array_filter(
+            array_map('trim', explode(',', (string) ($row['devices'] ?? ''))),
+            static fn (string $d): bool => $d !== ''
+        ));
+        $addDevice = !in_array($sDev, $devices, true);
+        if ($addDevice) {
+            if (count($devices) >= $maxDevices) {
+                return ['status' => false, 'reason' => 'KEY SLOTS FULL!!'];
+            }
+            $devices[] = $sDev;
+        }
+
+        $time = new \CodeIgniter\I18n\Time();
+        $expired = trim((string) ($row['expires_at'] ?? ''));
+        $updates = [];
+        if ($expired === '') {
+            $hours = $this->loaderPlanHours((string) ($row['plan_label'] ?? ''));
+            $expired = $hours > 0
+                ? $time::now()->addHours($hours)->toDateTimeString()
+                : '2099-12-31 23:59:59';
+            $updates['expires_at'] = $expired;
+        } elseif (strtotime($expired) !== false && strtotime($expired) <= time()) {
+            return ['status' => false, 'reason' => 'KEY EXPIRED'];
+        }
+        if ($addDevice) {
+            $updates['devices'] = implode(',', $devices);
+        }
+
+        include('conn.php');
+        if ($updates !== [] && isset($conn) && $conn) {
+            $sets = [];
+            foreach ($updates as $column => $value) {
+                $sets[] = $column . " = '" . mysqli_real_escape_string($conn, (string) $value) . "'";
+            }
+            mysqli_query(
+                $conn,
+                'UPDATE kvl_keys SET ' . implode(', ', $sets) .
+                ' WHERE id = ' . (int) $row['id']
+            );
+        }
+
+        $real = "$game-$uKey-$sDev-$this->staticWords";
+        $data = [
+            'status' => true,
+            'data' => [
+                'real' => $real,
+                'token' => md5($real),
+                'rng' => $time->getTimestamp(),
+                'EXP' => $expired,
+                'device' => $maxDevices,
+            ],
+        ];
+
+        foreach ([
+            ['modname', 'SELECT modname FROM modname WHERE id = 1', 'modname'],
+            ['mod_status', 'SELECT _status AS v FROM _ftext WHERE id = 1', 'v'],
+            ['credit', 'SELECT _ftext AS v FROM _ftext WHERE id = 1', 'v'],
+        ] as [$field, $query, $column]) {
+            $result = mysqli_query($conn, $query);
+            $extra = $result ? mysqli_fetch_assoc($result) : null;
+            if (is_array($extra) && array_key_exists($column, $extra)) {
+                $data['data'][$field] = $extra[$column];
+            }
+        }
+
+        $featureResult = mysqli_query($conn, 'SELECT * FROM "Feature" WHERE id = 1');
+        $features = $featureResult ? mysqli_fetch_assoc($featureResult) : null;
+        if (is_array($features)) {
+            foreach (['ESP', 'Item', 'AIM', 'SilentAim', 'BulletTrack', 'Floating', 'Memory', 'Setting'] as $flag) {
+                if (array_key_exists($flag, $features)) {
+                    $data['data'][$flag] = $features[$flag];
+                }
+            }
+        }
+
+        return $data;
     }
 }
