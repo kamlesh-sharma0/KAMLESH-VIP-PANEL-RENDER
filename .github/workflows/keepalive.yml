@@ -1,8 +1,8 @@
 name: keepalive
 
 # Render's free tier stops a web service after ~15 minutes without traffic.
-# Ping both deployments every 5 minutes so users don't wait for a cold start.
-# Scheduled runs can be delayed by GitHub, so each run retries.
+# Pinging /login every 5 minutes keeps it warm so users don't wait for a
+# cold start. Scheduled runs can be delayed by GitHub, so each run retries.
 
 on:
   schedule:
@@ -12,22 +12,17 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
-    strategy:
-      matrix:
-        host:
-          - https://kamlesh-vip-panel.onrender.com
-          - https://kamlesh-site.onrender.com
+    timeout-minutes: 5
     steps:
-      - name: Ping ${{ matrix.host }}
+      - name: Ping KAMLESH VIP PANEL
         run: |
           for attempt in 1 2 3; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 ${{ matrix.host }}/login || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 https://kamlesh-vip-panel.onrender.com/login || true)
             echo "attempt ${attempt}: HTTP ${code}"
             if [ "${code}" = "200" ]; then
               exit 0
             fi
             sleep 20
           done
-          echo "${{ matrix.host }} did not respond with 200"
+          echo "panel did not respond with 200"
           exit 1
