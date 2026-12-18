@@ -159,7 +159,7 @@ if ($path === 'bootstrap') {
     // Owner/admin see every key; reseller sees only their own.
     if ($isOwner || $role === 'admin') {
         $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator
-                      FROM keys_code ORDER BY id_keys DESC LIMIT 500");
+                      FROM keys_code ORDER BY id_keys DESC LIMIT 2000");
     } else {
         $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator
                       FROM keys_code WHERE registrator = '" . esc($uname) . "' ORDER BY id_keys DESC LIMIT 500");
