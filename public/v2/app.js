@@ -8,8 +8,28 @@ const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const ic = (name, cls = "i") => `<svg class="${cls}"><use href="#i-${name}"/></svg>`;
 const STORE = "kamlesh_vip_panel_v1";
 const TOKEN_KEY = "kamlesh_vip_token";
+const LOGIN_AT_KEY = "kamlesh_vip_login_at";
+const SESSION_MS = 30 * 60 * 1000; // 30 minutes, same as the old panel.
 let authToken = "";
-try { authToken = localStorage.getItem(TOKEN_KEY) || ""; } catch (e) { authToken = ""; }
+function saveAuth(token) {
+  authToken = token || "";
+  try {
+    localStorage.setItem(TOKEN_KEY, authToken);
+    localStorage.setItem(LOGIN_AT_KEY, String(Date.now()));
+  } catch (e) { /* private mode */ }
+}
+function restoreAuth() {
+  try {
+    authToken = localStorage.getItem(TOKEN_KEY) || "";
+    const at = Number(localStorage.getItem(LOGIN_AT_KEY) || 0);
+    if (authToken && at && Date.now() - at > SESSION_MS) {
+      authToken = "";
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(LOGIN_AT_KEY);
+    }
+  } catch (e) { authToken = ""; }
+}
+restoreAuth();
 
 /* ------------------------------ real backend API ------------------------------ */
 async function api(path, opts = {}) {
@@ -270,7 +290,10 @@ function renderSecurity() {
 async function logout() {
   try { await api("/auth/logout", { method: "POST" }); } catch (e) { /* already gone */ }
   authToken = "";
-  try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* private mode */ }
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(LOGIN_AT_KEY);
+  } catch (e) { /* private mode */ }
   showAuth();
   toast("Logged out");
 }
@@ -848,6 +871,7 @@ function closeSidebar() {
 
 function showShell(name, opts = {}) {
   if (name) state.userName = name;
+  scheduleAutoLogout();
   applyBrand();
   $("#bootScreen").classList.add("hidden");
   $("#authScreen").classList.add("hidden");
@@ -1516,8 +1540,7 @@ $("#loginForm").addEventListener("submit", async (e) => {
   if (btn) btn.disabled = true;
   try {
     const data = await api("/auth/login", { method: "POST", body: { username, password } });
-    authToken = data.token;
-    try { localStorage.setItem(TOKEN_KEY, authToken); } catch (err) { /* private mode */ }
+    saveAuth(data.token);
     const boot = await api("/bootstrap");
     applyServerState(boot);
     showShell();
@@ -1540,8 +1563,7 @@ $("#signupForm").addEventListener("submit", async (e) => {
   if (btn) btn.disabled = true;
   try {
     const data = await api("/auth/register", { method: "POST", body: { username, email, password, referral } });
-    authToken = data.token;
-    try { localStorage.setItem(TOKEN_KEY, authToken); } catch (err) { /* private mode */ }
+    saveAuth(data.token);
     const boot = await api("/bootstrap");
     applyServerState(boot);
     showShell();
@@ -1664,8 +1686,7 @@ $("#passwordForm").addEventListener("submit", async (e) => {
   if (btn) btn.disabled = true;
   try {
     const data = await api("/auth/password", { method: "POST", body: { current, new: next } });
-    authToken = data.token;
-    try { localStorage.setItem(TOKEN_KEY, authToken); } catch (err) { /* private mode */ }
+    saveAuth(data.token);
     e.target.reset();
     toast("Password updated — remember the new password");
   } catch (err) {
@@ -1717,6 +1738,21 @@ function savePricing() {
 }
 
 /* ------------------------------ boot ------------------------------ */
+// Auto logout after 30 minutes from login (like the old panel).
+function scheduleAutoLogout() {
+  let at = 0;
+  try { at = Number(localStorage.getItem(LOGIN_AT_KEY) || 0); } catch (e) { at = 0; }
+  if (!at) return;
+  const remaining = SESSION_MS - (Date.now() - at);
+  if (remaining <= 0) { logout(); return; }
+  setTimeout(() => {
+    try {
+      const nowAt = Number(localStorage.getItem(LOGIN_AT_KEY) || 0);
+      if (nowAt && Date.now() - nowAt >= SESSION_MS) logout();
+    } catch (e) { /* ignore */ }
+  }, remaining + 500);
+}
+
 (function init() {
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", year: "numeric" });
   $("#todayLine").textContent = "";
