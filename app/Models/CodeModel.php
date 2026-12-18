@@ -22,8 +22,12 @@ class CodeModel extends Model
     {
         $code = $this->checkCode($code);
         if ($code) {
-            // Atomic increment so every successful registration is counted,
-            // including unlimited/reusable codes.
+            // Unlimited codes never count as used: keep used_count at 0 and
+            // never record a used_by, so the code stays "Not used" forever.
+            if (! empty($code->unlimited)) {
+                return true;
+            }
+
             $builder = $this->db->table($this->table);
             $builder->where($this->primaryKey, $code->id_reff);
             $builder->set('used_count', 'used_count + 1', false);
