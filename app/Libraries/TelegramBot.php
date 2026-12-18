@@ -1494,7 +1494,7 @@ class TelegramBot
         $rows = [
             [
                 array_merge(['text' => '🔑 Key banao', 'callback_data' => 'key'], $green),
-                array_merge(['text' => '📋 Meri Keys', 'callback_data' => 'mykeys'], $blue),
+                array_merge(['text' => '📋 Meri Keys', 'callback_data' => 'mykeys'], $green),
             ],
             [
                 array_merge(['text' => '💰 Balance', 'callback_data' => 'balance'], $blue),
