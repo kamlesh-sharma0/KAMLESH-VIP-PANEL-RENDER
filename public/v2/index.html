@@ -796,40 +796,40 @@
 
         </div>
 
-        <!-- Bot page (opened from sidebar Bot / Telegram FAB) -->
-        <div class="page hidden" id="page-bot">
-          <div class="page-head">
-            <div>
-              <h1>Telegram Bot</h1>
-              <p class="sub">Apna Chat ID link karo aur bot use karo.</p>
-            </div>
-          </div>
-          <section class="card">
-            <div class="card-head">
-              <div class="card-title">
-                <span class="icon-tile sky"><svg class="i"><use href="#i-send"/></svg></span>
-                <div>Connect your bot</div>
-              </div>
-              <span class="pill pill-blue" id="botPageStatus">Not linked</span>
-            </div>
-            <div class="stack" style="padding:20px">
-              <div class="bot-hero">
-                <span class="bot-hero-logo"><svg class="i"><use href="#i-telegram"/></svg></span>
-                <div>
-                  <b>SRCWALA BOT</b>
-                  <div class="small muted">@SRCWALA1_KEY_bot</div>
-                </div>
-              </div>
-              <form id="botPageForm" class="stack">
-                <label class="field"><span>Chat ID</span><input class="input" inputmode="numeric" pattern="[0-9]*" id="botChatId" placeholder="Chat ID" autocomplete="off"></label>
-                <button class="btn" type="submit"><svg class="i"><use href="#i-link"/></svg> Link Telegram</button>
-              </form>
-              <a class="btn btn-soft" href="https://t.me/SRCWALA1_KEY_bot" target="_blank" rel="noopener"><svg class="i"><use href="#i-send"/></svg> Open Bot</a>
-              <p class="text-muted small">Chat ID bot ke welcome message me milta hai.</p>
-            </div>
-          </section>
-        </div>
+      </section>
 
+      <!-- Bot page (sibling of other pages, outside Settings) -->
+      <section class="page hidden" id="page-bot">
+        <div class="page-head">
+          <div>
+            <h1>Telegram Bot</h1>
+            <p class="sub">Apna Chat ID link karo aur bot use karo.</p>
+          </div>
+        </div>
+        <section class="card">
+          <div class="card-head">
+            <div class="card-title">
+              <span class="icon-tile sky"><svg class="i"><use href="#i-telegram"/></svg></span>
+              <div>Connect your bot</div>
+            </div>
+            <span class="pill pill-blue" id="botPageStatus">Not linked</span>
+          </div>
+          <div class="stack" style="padding:20px">
+            <div class="bot-hero">
+              <span class="bot-hero-logo"><svg class="i"><use href="#i-telegram"/></svg></span>
+              <div>
+                <b>SRCWALA BOT</b>
+                <div class="small muted">@SRCWALA1_KEY_bot</div>
+              </div>
+            </div>
+            <form id="botPageForm" class="stack">
+              <label class="field"><span>Chat ID</span><input class="input" inputmode="numeric" pattern="[0-9]*" id="botChatId" placeholder="Chat ID" autocomplete="off"></label>
+              <button class="btn" type="submit"><svg class="i"><use href="#i-link"/></svg> Link Telegram</button>
+            </form>
+            <a class="btn btn-soft" href="https://t.me/SRCWALA1_KEY_bot" target="_blank" rel="noopener"><svg class="i"><use href="#i-telegram"/></svg> Open Bot</a>
+            <p class="text-muted small">Chat ID bot ke welcome message me milta hai.</p>
+          </div>
+        </section>
       </section>
 
     </main>
