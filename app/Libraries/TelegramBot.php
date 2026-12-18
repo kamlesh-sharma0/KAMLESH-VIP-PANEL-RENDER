@@ -140,6 +140,11 @@ class TelegramBot
                 return;
             }
 
+            // Owner replies to any other bot message -> edit that message in place.
+            if ($this->isOwner() && $this->editRepliedMessage()) {
+                return;
+            }
+
             $this->route();
         } catch (\Throwable $e) {
             log_message('error', 'Telegram bot error: {message}', ['message' => $e->getMessage()]);
@@ -333,6 +338,50 @@ class TelegramBot
         $prompt  = (string) ($this->replyTo['text'] ?? '');
 
         return $fromBot && stripos($prompt, 'broadcast') !== false;
+    }
+
+    /**
+     * Owner replies to any bot-sent message with new text -> edit that message
+     * in place (and keep its keyboard). Only messages the bot sent can be
+     * edited by a bot, so non-bot replies are ignored.
+     *
+     * @return bool true when a message was edited (caller should stop).
+     */
+    private function editRepliedMessage(): bool
+    {
+        if (! is_array($this->replyTo)) {
+            return false;
+        }
+
+        $fromBot  = ! empty($this->replyTo['from']['is_bot']);
+        $messageId = (int) ($this->replyTo['message_id'] ?? 0);
+        if (! $fromBot || $messageId <= 0 || $this->text === '') {
+            return false;
+        }
+
+        // Broadcast prompts keep their own flow; never edit them.
+        if ($this->isBroadcastPromptReply()) {
+            return false;
+        }
+
+        try {
+            $res = $this->api->editMessageText(
+                $this->chatId,
+                $messageId,
+                $this->text,
+                $this->keyboard()
+            );
+            if (! empty($res['ok'])) {
+                $this->reply('✅ Message update ho gaya.');
+            } else {
+                $this->reply('❌ Ye message edit nahi ho saka. Sirf bot ki bheji hui messages edit hoti hain.');
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Telegram editMessageText failed: {message}', ['message' => $e->getMessage()]);
+            $this->reply('❌ Edit failed. Kuch galat ho gaya.');
+        }
+
+        return true;
     }
 
     /**

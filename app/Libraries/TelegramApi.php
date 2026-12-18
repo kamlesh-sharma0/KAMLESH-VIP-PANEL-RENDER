@@ -136,6 +136,21 @@ class TelegramApi
         ], $extra));
     }
 
+    /**
+     * Edit a message the bot previously sent. Used when the owner replies to
+     * a bot message with new text, so the original message updates in place.
+     */
+    public function editMessageText($chatId, int $messageId, string $text, array $extra = []): array
+    {
+        return $this->call('editMessageText', array_merge([
+            'chat_id'                  => $chatId,
+            'message_id'               => $messageId,
+            'text'                     => $text,
+            'parse_mode'               => 'HTML',
+            'disable_web_page_preview' => true,
+        ], $extra));
+    }
+
     public function setWebhook(string $url, string $secret): array
     {
         return $this->call('setWebhook', [
