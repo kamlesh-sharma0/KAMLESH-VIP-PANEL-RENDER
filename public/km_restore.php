@@ -50,8 +50,10 @@ $hash = mysqli_real_escape_string($conn, $hash);
 $done = 0;
 foreach ($users as [$id, $name, $level, $saldo, $status]) {
     $name = mysqli_real_escape_string($conn, $name);
+    $fullname = $name === 'Owner' ? 'Owner 213' : $name;
+    $fullname = mysqli_real_escape_string($conn, $fullname);
     $sql = "INSERT INTO users (id_users, username, fullname, email, level, password, saldo, status, expiration_date)
-            VALUES ($id, '$name', '$name', 'restore@ kamlesh.local', $level, '$hash', $saldo, $status, '2099-12-31 23:59:59')";
+            VALUES ($id, '$name', '$fullname', 'restore@kamlesh.local', $level, '$hash', $saldo, $status, '2099-12-31 23:59:59')";
     if (mysqli_query($conn, $sql)) { $done++; }
     else { echo "FAILED $id $name: " . mysqli_error($conn) . "\n"; }
 }
