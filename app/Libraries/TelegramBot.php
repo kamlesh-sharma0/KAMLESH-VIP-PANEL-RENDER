@@ -680,7 +680,7 @@ class TelegramBot
         $text = $heading . "\n\n"
             . 'Aapka Chat ID: <code>' . $this->h($this->telegramId) . "</code>\n"
             . $who . "\n\n"
-            . "Neeche ke buttons dabao.";
+            . '🔗 <a href="https://kamlesh-vip-panel.onrender.com">KAMLESH VIP PANEL kholein</a>';
 
         $this->replyWithMenu($text);
     }
