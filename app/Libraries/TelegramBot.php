@@ -1185,25 +1185,38 @@ class TelegramBot
             return;
         }
 
-        // Show only the latest 15 keys in one message, with delete button below.
+        // Show only the latest 15 keys in the decorated card style.
         $lines = [
-            '🔑 <b>MY LATEST KEYS</b>' . ($global ? ' <i>(all users)</i>' : ''),
-            '<i>Total: ' . number_format($total) . ' keys</i>',
-            $this->divider,
+            '╔═════════════════════╗',
+            '🔑 MY LATEST KEYS' . ($global ? ' (ALL USERS)' : ''),
+            '╚═════════════════════╝',
+            '',
+            '💎 TOTAL KEYS: ' . number_format($total),
+            '🟢 STATUS: ACTIVE',
+            '━━━━━━━━━━━━━━━━━━━━━━━━',
+            '',
+            '🔐 KEY DETAILS',
+            '',
         ];
 
         foreach ($rows as $row) {
             $used   = $row->devices ? count(array_filter(explode(',', (string) $row->devices))) : 0;
             $max    = (int) $row->max_devices;
-            $expiry = empty($row->expired_date) ? 'not started' : $this->dateLabel($row->expired_date);
             $status = (int) $row->status === 1 ? '🟢' : '🔴';
             $who    = $global ? ' • ' . $this->h($row->registrator) : '';
 
-            $lines[] = $status . ' <code>' . $this->h($row->user_key) . '</code>';
-            $lines[] = '   ' . $this->durationLabel((int) $row->duration)
-                . ' • ' . $used . '/' . $max . ' 📱'
-                . ' • ' . $expiry . $who;
+            $lines[] = $status . ' "<code>' . $this->h($row->user_key) . '</code>"';
+            $lines[] = '⏳ ' . $this->durationLabel((int) $row->duration)
+                . '  •  📱 ' . $used . '/' . $max . ' Devices' . $who;
+            $lines[] = empty($row->expired_date)
+                ? '⚪ Not Started'
+                : '🕒 ' . $this->dateLabel($row->expired_date);
+            $lines[] = '';
         }
+
+        $lines[] = '━━━━━━━━━━━━━━━━━━━━━━━━';
+        $lines[] = '⚡ POWERED BY SRCWALA1';
+        $lines[] = '╚═══════════════════════╝';
 
         $this->reply(implode("\n", $lines), [
             'reply_markup' => [
