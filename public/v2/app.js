@@ -134,6 +134,21 @@ function save() {
   save._timer = setTimeout(pushState, 450);
 }
 
+// Immediate, awaited save — call this from settings/publish forms so a quick
+// refresh cannot lose the change (the debounced save() is for small edits).
+async function saveNow() {
+  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* private mode */ }
+  if (!authToken) return true;
+  clearTimeout(save._timer);
+  try {
+    await api("/bootstrap", { method: "PUT", body: { state } });
+    return true;
+  } catch (err) {
+    toast("Save failed: " + err.message, "err");
+    return false;
+  }
+}
+
 let syncBusy = false;
 let syncAgain = false;
 async function pushState() {
@@ -716,6 +731,8 @@ function go(page, opts = {}) {
   $$("#bottomNav button").forEach(b => b.classList.toggle("active", b.dataset.page === page && !b.hasAttribute("data-goto-generate")));
   closeSidebar();
   if (!opts.noScroll) window.scrollTo({ top: 0, behavior: "smooth" });
+  // Keep action buttons/filters/options in sync on every page switch.
+  renderAll();
   if (page === "keys") renderKeys();
   if (page === "pricing") renderPricing();
   if (page === "users") renderUsers();
@@ -1367,22 +1384,22 @@ $("#signupForm").addEventListener("submit", async (e) => {
 
 $("#genForm").addEventListener("submit", generateKeys);
 
-$("#announceForm").addEventListener("submit", (e) => {
+$("#announceForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   state.announcement.text = $("#announceText").value;
   state.announcement.style = $("#announceStyle").value;
   state.announcement.active = $("#announceActive").value === "1";
   state.bannerHidden = false;
-  save(); renderBrandInputs();
+  await saveNow(); renderBrandInputs();
   toast("Announcement updated for all users");
 });
 
-$("#brandForm").addEventListener("submit", (e) => {
+$("#brandForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const b = $("#brandInput").value.trim() || "KAMLESH";
   state.brand = b;
   state.tagline = $("#taglineInput").value.trim() || "VIP PANEL";
-  save(); applyBrand();
+  await saveNow(); applyBrand();
   toast("Header brand name updated successfully!");
 });
 

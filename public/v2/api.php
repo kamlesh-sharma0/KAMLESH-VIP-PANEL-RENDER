@@ -68,7 +68,6 @@ function tok(string $username): string
 {
     return 'v2-' . rtrim(strtr(base64_encode($username), '+/', '-_'), '=');
 }
-
 if (! $conn) { j(['error' => 'DB unavailable'], 500); }
 
 // ---------------- auth ----------------
@@ -199,15 +198,19 @@ if ($path === 'bootstrap') {
     $users = rows("SELECT id_users, username, fullname, email, level, saldo, status, expiration_date FROM users ORDER BY id_users");
     $userList = [];
     foreach ($users as $u) {
+        $saldo = (int) $u['saldo'];
+        $kc = one("SELECT COUNT(*) AS n FROM keys_code WHERE registrator = '" . esc($u['username']) . "'");
         $userList[] = [
             'id' => (int) $u['id_users'],
             'username' => $u['username'],
+            'name' => $u['fullname'] ?: $u['username'],
             'fullname' => $u['fullname'] ?: $u['username'],
             'email' => $u['email'],
             'role' => (int) $u['level'] === 1 ? 'Owner' : ((int) $u['level'] === 2 ? 'Admin' : 'Reseller'),
             'level' => (int) $u['level'],
-            'saldo' => (int) $u['saldo'],
-            'status' => (int) $u['status'] === 1 ? 'active' : 'banned',
+            'keys' => $kc ? (int) $kc['n'] : 0,
+            'saldo' => $saldo >= 2000000000 ? 'Unlimited' : number_format($saldo),
+            'status' => (int) $u['status'] === 1 ? 'Active' : 'Banned',
         ];
     }
 
@@ -222,7 +225,8 @@ if ($path === 'bootstrap') {
             'id' => (int) $r['id_reff'],
             'code' => $r['Referral'],
             'saldo' => (int) $r['set_saldo'],
-            'level' => (int) $r['level'],
+            'level' => (int) $r['level'] === 1 ? 'Owner' : ((int) $r['level'] === 2 ? 'Admin' : 'Reseller'),
+            'levelNum' => (int) $r['level'],
             'unlimited' => (int) $r['unlimited'] === 1,
             'used' => (int) $r['used_count'],
             'usedBy' => $r['used_by'],
