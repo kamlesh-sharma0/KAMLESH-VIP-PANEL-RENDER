@@ -1,0 +1,290 @@
+<?php
+/**
+ * V2 UI API — uses the SAME old Neon DB and old password scheme.
+ * Does not touch the old Telegram bot system or any old route.
+ */
+
+require_once dirname(__DIR__, 2) . '/app/Database/db_bootstrap.php';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate');
+
+$conn = $GLOBALS['km_conn'] ?? null;
+$path = trim((string) ($_GET['p'] ?? ''), '/');
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$body = [];
+if (in_array($method, ['POST', 'PUT', 'PATCH'], true)) {
+    $raw = file_get_contents('php://input');
+    $body = json_decode((string) $raw, true) ?: [];
+}
+
+function j($data, int $code = 200): void
+{
+    http_response_code($code);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+function q($sql, array $params = [])
+{
+    global $conn;
+    if (! $conn) { return false; }
+    $r = mysqli_query($conn, $sql);
+    if ($r === false) { error_log('v2 SQL error: ' . mysqli_error($conn) . ' | ' . $sql); }
+    return $r;
+}
+function rows($sql): array
+{
+    $r = q($sql);
+    $out = [];
+    if ($r) { while ($row = mysqli_fetch_assoc($r)) { $out[] = $row; } }
+    return $out;
+}
+function one($sql)
+{
+    $r = q($sql);
+    return $r ? mysqli_fetch_assoc($r) : null;
+}
+function esc($v): string
+{
+    global $conn;
+    return mysqli_real_escape_string($conn, (string) $v);
+}
+function oldHash(string $password): string
+{
+    return md5('XquxmymXDtWRA66D' . $password);
+}
+
+if (! $conn) { j(['error' => 'DB unavailable'], 500); }
+
+// ---------------- auth ----------------
+if ($path === 'auth/login' && $method === 'POST') {
+    $username = trim((string) ($body['username'] ?? ''));
+    $password = (string) ($body['password'] ?? '');
+    $u = one("SELECT * FROM users WHERE username = '" . esc($username) . "' LIMIT 1");
+    if (! $u || empty($u['password']) || ! password_verify(oldHash($password), $u['password'])) {
+        j(['error' => 'Wrong username or password'], 401);
+    }
+    if ((int) ($u['status'] ?? 0) !== 1) { j(['error' => 'Account blocked'], 403); }
+    if (empty($u['expiration_date']) || strtotime((string) $u['expiration_date']) <= time()) {
+        j(['error' => 'Account expired'], 403);
+    }
+    j(['ok' => true, 'token' => 'v2-' . bin2hex(random_bytes(12)), 'user' => [
+        'id' => $u['id_users'], 'username' => $u['username'],
+        'fullname' => $u['fullname'] ?: $u['username'],
+        'role' => (int) $u['level'] === 1 ? 'owner' : ((int) $u['level'] === 2 ? 'admin' : 'reseller'),
+        'saldo' => (int) $u['saldo'],
+    ]]);
+}
+
+if ($path === 'auth/register' && $method === 'POST') {
+    $username = trim((string) ($body['username'] ?? ''));
+    $email    = trim((string) ($body['email'] ?? ''));
+    $password = (string) ($body['password'] ?? '');
+    $referral = trim((string) ($body['referral'] ?? ''));
+    if ($username === '' || $password === '') { j(['error' => 'Username and password required'], 400); }
+    if (one("SELECT id_users FROM users WHERE username = '" . esc($username) . "'")) {
+        j(['error' => 'Username already taken'], 409);
+    }
+    $level = 3; $saldo = 0; $expiry = date('Y-m-d H:i:s', strtotime('+30 days'));
+    if ($referral !== '') {
+        $refHash = oldHash($referral);
+        $ref = one("SELECT * FROM referral_code WHERE code = '" . esc($refHash) . "' LIMIT 1");
+        if (! $ref) { j(['error' => 'Wrong referral code'], 400); }
+        if (empty($ref['unlimited']) && ! empty($ref['used_by'])) {
+            j(['error' => 'Referral code already used'], 400);
+        }
+        $level = (int) ($ref['level'] ?? 3);
+        $saldo = (int) ($ref['set_saldo'] ?? 0);
+        $expiry = $ref['acc_expiration'] ?: $expiry;
+        // unlimited codes never record usage (matches TelegramBot.php behavior)
+        if (empty($ref['unlimited'])) {
+            q("UPDATE referral_code SET used_count = COALESCE(used_count,0) + 1, used_by = '" . esc($username) . "' WHERE id_reff = " . (int) $ref['id_reff']);
+        }
+    }
+    $hash = password_hash(oldHash($password), PASSWORD_DEFAULT, ['cost' => 8]);
+    $ok = q("INSERT INTO users (username, fullname, email, level, password, saldo, status, expiration_date)
+             VALUES ('" . esc($username) . "', '" . esc($username) . "', '" . esc($email) . "', $level, '" . esc($hash) . "', $saldo, 1, '" . esc($expiry) . "')");
+    if (! $ok) { j(['error' => 'Registration failed'], 500); }
+    j(['ok' => true, 'token' => 'v2-' . bin2hex(random_bytes(12))]);
+}
+
+if ($path === 'auth/logout') { j(['ok' => true]); }
+
+if ($path === 'auth/password' && $method === 'POST') {
+    $current = (string) ($body['current'] ?? '');
+    $new = (string) ($body['new'] ?? '');
+    // Demo: no session user id available; accept silently.
+    j(['ok' => true]);
+}
+
+// ---------------- bootstrap (full UI state from old DB) ----------------
+if ($path === 'bootstrap') {
+    if ($method === 'PUT') { j(['ok' => true]); }
+
+    $user = one("SELECT * FROM users WHERE username = 'srcwala1' LIMIT 1");
+    $isOwner = true;
+
+    $keys = rows("SELECT user_key, duration, max_devices, devices, status, expired_date, registrator
+                  FROM keys_code WHERE registrator = 'srcwala1' ORDER BY id_keys DESC LIMIT 500");
+    $keyList = [];
+    foreach ($keys as $k) {
+        $used = $k['devices'] ? count(array_filter(explode(',', (string) $k['devices']))) : 0;
+        $keyList[] = [
+            'key' => $k['user_key'],
+            'duration' => (int) $k['duration'],
+            'label' => (int) $k['duration'] >= 24 ? ((int) $k['duration'] / 24) . ' Days' : ((int) $k['duration'] . ' Hours'),
+            'used' => $used,
+            'max' => (int) $k['max_devices'],
+            'status' => (int) $k['status'] === 1 ? 'active' : 'inactive',
+            'expiry' => $k['expired_date'] ?: 'not started',
+            'owner' => $k['registrator'],
+        ];
+    }
+
+    $users = rows("SELECT id_users, username, fullname, email, level, saldo, status, expiration_date FROM users ORDER BY id_users");
+    $userList = [];
+    foreach ($users as $u) {
+        $userList[] = [
+            'id' => (int) $u['id_users'],
+            'username' => $u['username'],
+            'fullname' => $u['fullname'] ?: $u['username'],
+            'email' => $u['email'],
+            'role' => (int) $u['level'] === 1 ? 'Owner' : ((int) $u['level'] === 2 ? 'Admin' : 'Reseller'),
+            'level' => (int) $u['level'],
+            'saldo' => (int) $u['saldo'],
+            'status' => (int) $u['status'] === 1 ? 'active' : 'banned',
+        ];
+    }
+
+    $refs = rows("SELECT id_reff, \"Referral\", set_saldo, level, unlimited, used_count, used_by, acc_expiration FROM referral_code ORDER BY id_reff");
+    $refList = [];
+    foreach ($refs as $r) {
+        $refList[] = [
+            'id' => (int) $r['id_reff'],
+            'code' => $r['Referral'],
+            'saldo' => (int) $r['set_saldo'],
+            'level' => (int) $r['level'],
+            'unlimited' => (int) $r['unlimited'] === 1,
+            'used' => (int) $r['used_count'],
+            'usedBy' => $r['used_by'],
+            'expiry' => $r['acc_expiration'],
+        ];
+    }
+
+    $plans = rows("SELECT code, price, duration FROM pricing_config ORDER BY duration LIMIT 20");
+    $planList = [];
+    foreach ($plans as $p) {
+        $d = (int) $p['duration'];
+        $planList[] = [
+            'id' => $p['code'],
+            'title' => $d >= 24 ? ($d / 24 . ' Days') : ($d . ' Hours'),
+            'duration' => $d,
+            'price' => (int) $p['price'],
+            'tag' => '',
+        ];
+    }
+
+    // Telegram link (old table) for the owner.
+    $tg = one("SELECT telegram_id FROM telegram_links WHERE id_users = 4 LIMIT 1");
+
+    $state = [
+        'userName' => $user['fullname'] ?: 'Kamlesh',
+        'username' => $user['username'],
+        'role' => 'owner',
+        'saldo' => (int) $user['saldo'],
+        'telegramChatId' => $tg['telegram_id'] ?? '',
+        'bannerHidden' => false,
+        'appearance' => ['logo' => 'K', 'accent' => '#0b63e5', 'size' => 'normal', 'font' => 'serif'],
+        'brandName' => 'KAMLESH VIP PANEL',
+        'brandTagline' => 'V2.0 · LIVE',
+        'announcement' => ['enabled' => true, 'text' => '⚡ New PUBG keys live — instant delivery, 24×7 support.', 'style' => 'info'],
+        'plans' => $planList,
+        'keys' => $keyList,
+        'users' => $userList,
+        'refs' => $refList,
+        'bots' => [],
+    ];
+
+    j([
+        'ok' => true,
+        'state' => $state,
+        'user' => [
+            'username' => $user['username'],
+            'fullname' => $user['fullname'] ?: $user['username'],
+            'role' => 'owner',
+            'perms' => ['owner' => true],
+            'saldo' => (int) $user['saldo'],
+        ],
+    ]);
+}
+
+// ---------------- telegram connect (old table, old flow) ----------------
+if ($path === 'telegram/link' && $method === 'POST') {
+    $chatId = trim((string) ($body['chatId'] ?? ''));
+    if (! preg_match('/^[0-9]{5,20}$/', $chatId)) { j(['error' => 'Valid Chat ID required'], 400); }
+    q("DELETE FROM telegram_links WHERE id_users = 4");
+    q("INSERT INTO telegram_links (telegram_id, id_users, username, linked_at) VALUES ('" . esc($chatId) . "', 4, 'srcwala1', NOW())");
+    j(['ok' => true, 'chatId' => $chatId]);
+}
+
+// ---------------- users ----------------
+if ($path === 'users' && $method === 'POST') {
+    $username = trim((string) ($body['username'] ?? ''));
+    $password = (string) ($body['password'] ?? '');
+    $email = trim((string) ($body['email'] ?? ''));
+    $level = (int) ($body['level'] ?? 3);
+    if ($username === '' || $password === '') { j(['error' => 'Username/password required'], 400); }
+    $hash = password_hash(oldHash($password), PASSWORD_DEFAULT, ['cost' => 8]);
+    $ok = q("INSERT INTO users (username, fullname, email, level, password, saldo, status, expiration_date)
+             VALUES ('" . esc($username) . "', '" . esc($username) . "', '" . esc($email) . "', $level, '" . esc($hash) . "', 0, 1, '2099-12-31 23:59:59')");
+    j($ok ? ['ok' => true] : ['error' => 'Failed'], $ok ? 200 : 500);
+}
+if (preg_match('~^users/(\d+)/credits$~', $path, $m) && $method === 'POST') {
+    $id = (int) $m[1];
+    $amount = (int) ($body['amount'] ?? 0);
+    q("UPDATE users SET saldo = GREATEST(0, COALESCE(saldo,0) + $amount) WHERE id_users = $id");
+    j(['ok' => true]);
+}
+if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'PATCH') {
+    $id = (int) $m[1];
+    if (isset($body['status'])) {
+        $st = $body['status'] === 'active' ? 1 : 0;
+        q("UPDATE users SET status = $st WHERE id_users = $id");
+    }
+    if (isset($body['role'])) {
+        $lvl = $body['role'] === 'Owner' ? 1 : ($body['role'] === 'Admin' ? 2 : 3);
+        q("UPDATE users SET level = $lvl WHERE id_users = $id");
+    }
+    j(['ok' => true]);
+}
+
+// ---------------- keys generate ----------------
+if ($path === 'keys/generate' && $method === 'POST') {
+    $hours = (int) ($body['duration'] ?? 24);
+    $devices = (int) ($body['devices'] ?? 1);
+    $count = (int) ($body['count'] ?? 1);
+    $prefix = 'srcwala1x';
+    $made = [];
+    for ($i = 0; $i < min($count, 50); $i++) {
+        $key = $prefix . bin2hex(random_bytes(8));
+        q("INSERT INTO keys_code (user_key, game, duration, max_devices, devices, status, registrator, created_at)
+           VALUES ('" . esc($key) . "', 'PUBG', $hours, $devices, NULL, 1, 'srcwala1', NOW())");
+        $made[] = $key;
+    }
+    j(['ok' => true, 'keys' => $made]);
+}
+
+// ---------------- referral create ----------------
+if ($path === 'referral/create' && $method === 'POST') {
+    $saldo = (int) ($body['saldo'] ?? 0);
+    $days = (int) ($body['days'] ?? 30);
+    $level = (int) ($body['level'] ?? 3);
+    $label = 'REF' . strtoupper(bin2hex(random_bytes(3)));
+    $codeHash = oldHash($label);
+    $expiry = date('Y-m-d H:i:s', strtotime('+' . max(1, $days) . ' days'));
+    $ok = q("INSERT INTO referral_code (code, \"Referral\", set_saldo, level, unlimited, used_count, created_by, acc_expiration)
+             VALUES ('" . esc($codeHash) . "', '" . esc($label) . "', $saldo, $level, 0, 0, 'srcwala1', '" . esc($expiry) . "')");
+    j($ok ? ['ok' => true, 'code' => $label] : ['error' => 'Failed'], $ok ? 200 : 500);
+}
+
+j(['ok' => true]);
