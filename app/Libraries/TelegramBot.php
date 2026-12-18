@@ -372,7 +372,14 @@ class TelegramBot
                 $this->keyboard()
             );
             if (! empty($res['ok'])) {
-                $this->reply('✅ Message update ho gaya.');
+                // Remember it as the welcome template so the next /start shows
+                // this exact text to new users. Use {name} and {chat_id} as placeholders.
+                telegram_set_setting($this->db, 'welcome_text', $this->text);
+                $this->reply(
+                    "✅ Message update ho gaya.\n\n"
+                    . 'Ye text ab <b>welcome template</b> ke tarah save hai — agle /start par yahi dikhega.' . "\n"
+                    . 'Har user ka naam/ID ke liye <code>{name}</code> aur <code>{chat_id}</code> likho.'
+                );
             } else {
                 $this->reply('❌ Ye message edit nahi ho saka. Sirf bot ki bheji hui messages edit hoti hain.');
             }
@@ -726,10 +733,21 @@ class TelegramBot
             ? '👋 Welcome' . ($displayName !== '' ? ', ' . $this->h($displayName) : '') . '!'
             : '❓ Madad';
 
-        $text = $heading . "\n\n"
+        $default = $heading . "\n\n"
             . 'Aapka Chat ID: <code>' . $this->h($this->telegramId) . "</code>\n"
             . $who . "\n\n"
             . '🔗 <a href="https://kamlesh-vip-panel.onrender.com">KAMLESH VIP PANEL kholein</a>';
+
+        // Owner can edit any bot message by replying to it; that text is saved
+        // as the welcome template and reused for every new /start.
+        $saved = telegram_get_setting($this->db, 'welcome_text');
+        $text  = $default;
+        if ($welcome && $saved !== null && trim($saved) !== '') {
+            $text = strtr($saved, [
+                '{name}'    => $this->h($displayName),
+                '{chat_id}' => $this->h($this->telegramId),
+            ]);
+        }
 
         $this->replyWithMenu($text);
     }

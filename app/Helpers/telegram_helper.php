@@ -80,7 +80,53 @@ if (! function_exists('telegram_ensure_schema')) {
             }
         }
 
+        if (! $db->tableExists('telegram_bot_settings')) {
+            if ($isPostgres) {
+                $db->query(
+                    'CREATE TABLE IF NOT EXISTS telegram_bot_settings (
+                         setting_key VARCHAR(64) PRIMARY KEY,
+                         setting_value TEXT DEFAULT NULL,
+                         updated_at TIMESTAMP DEFAULT NULL
+                     )'
+                );
+            } else {
+                $db->query(
+                    'CREATE TABLE IF NOT EXISTS telegram_bot_settings (
+                         setting_key VARCHAR(64) PRIMARY KEY,
+                         setting_value TEXT DEFAULT NULL,
+                         updated_at DATETIME DEFAULT NULL
+                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+                );
+            }
+        }
+
         $done = true;
+    }
+}
+
+if (! function_exists('telegram_get_setting')) {
+    /** Read a bot setting; returns null when not set. */
+    function telegram_get_setting($db, string $key): ?string
+    {
+        telegram_ensure_schema($db);
+        $row = $db->table('telegram_bot_settings')->where('setting_key', $key)->get()->getRow();
+
+        return $row && $row->setting_value !== null ? (string) $row->setting_value : null;
+    }
+}
+
+if (! function_exists('telegram_set_setting')) {
+    /** Save a bot setting (upsert). */
+    function telegram_set_setting($db, string $key, string $value): void
+    {
+        telegram_ensure_schema($db);
+        $now = date('Y-m-d H:i:s');
+        $db->table('telegram_bot_settings')->where('setting_key', $key)->delete();
+        $db->table('telegram_bot_settings')->insert([
+            'setting_key'   => $key,
+            'setting_value' => $value,
+            'updated_at'    => $now,
+        ]);
     }
 }
 
