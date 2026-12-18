@@ -156,12 +156,13 @@ if ($path === 'bootstrap') {
     $uname = $user['username'];
 
     // Owner/admin see every key; reseller sees only their own.
+    // No LIMIT — every user and every key must always appear.
     if ($isOwner || $role === 'admin') {
         $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator
-                      FROM keys_code ORDER BY id_keys DESC LIMIT 2000");
+                      FROM keys_code ORDER BY id_keys DESC");
     } else {
         $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator
-                      FROM keys_code WHERE registrator = '" . esc($uname) . "' ORDER BY id_keys DESC LIMIT 500");
+                      FROM keys_code WHERE registrator = '" . esc($uname) . "' ORDER BY id_keys DESC");
     }
     $keyList = [];
     foreach ($keys as $k) {
@@ -375,7 +376,8 @@ if ($path === 'keys/generate' && $method === 'POST') {
     $uname = tokenUser() ?: 'srcwala1';
     $prefix = $uname . 'x';
     $made = [];
-    for ($i = 0; $i < min($count, 50); $i++) {
+    $count = max(1, min($count, 1000)); // safety cap only; UI never blocks a count
+    for ($i = 0; $i < $count; $i++) {
         $key = $prefix . bin2hex(random_bytes(8));
         q("INSERT INTO keys_code (user_key, game, duration, max_devices, devices, status, registrator, created_at)
            VALUES ('" . esc($key) . "', '" . esc($game) . "', $hours, $devices, NULL, 1, '" . esc($uname) . "', NOW())");
