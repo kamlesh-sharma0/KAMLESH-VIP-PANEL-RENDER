@@ -124,7 +124,7 @@ class TelegramBot
             }
 
             if ($this->text === '') {
-                $this->reply('📎 Text bhejo.');
+                $this->replyWithMenu('📎 Text bhejo.');
 
                 return;
             }
@@ -473,7 +473,7 @@ class TelegramBot
                 break;
 
             default:
-                $this->reply("❓ Samajh nahi aaya. Neeche ke buttons use karo.");
+                $this->replyWithMenu("❓ Samajh nahi aaya. Neeche ke buttons use karo.");
         }
     }
 
@@ -555,7 +555,7 @@ class TelegramBot
         }
 
         if (preg_match('/\b(key|keys|license|licence|chahiye|chaiye|nikal|banao|bana|generate|create)\b/iu', $text)) {
-            $this->reply(
+            $this->replyWithMenu(
                 "🔑 <b>KEY CHAHIYE?</b>\n\n"
                 . "Kitne din ka? Kitne logo ke liye?\n"
                 . "Bas yahi likh do."
@@ -564,7 +564,7 @@ class TelegramBot
             return;
         }
 
-        $this->reply("👋 Neeche ke buttons use karo.");
+        $this->replyWithMenu("👋 Neeche ke buttons use karo.");
     }
 
     /**
@@ -682,7 +682,7 @@ class TelegramBot
             . $who . "\n\n"
             . "Neeche ke buttons dabao.";
 
-        $this->reply($text, $this->keyboard());
+        $this->replyWithMenu($text);
     }
 
     private function prices(): void
@@ -704,12 +704,12 @@ class TelegramBot
             '👑 <b>Owner:</b> @KAMLESHMODZZ',
         ];
 
-        $this->reply(implode("\n", $lines));
+        $this->replyWithMenu(implode("\n", $lines));
     }
 
     private function ownerContact(): void
     {
-        $this->reply(
+        $this->replyWithMenu(
             "👑 <b>KAMLESH VIP PANEL</b>\n\n"
             . $this->divider . "\n"
             . "📞 <b>Owner:</b> @KAMLESHMODZZ\n"
@@ -740,7 +740,7 @@ class TelegramBot
         $lines[] = 'Bot: @' . $this->h($botUsername);
         $lines[] = '👑 @KAMLESHMODZZ';
 
-        $this->reply(implode("\n", $lines), $this->keyboard());
+        $this->replyWithMenu(implode("\n", $lines));
     }
 
     /**
@@ -811,12 +811,11 @@ class TelegramBot
             return;
         }
 
-        $this->reply(
+        $this->replyWithMenu(
             "✅ <b>ACCOUNT LINKED</b>\n\n"
             . '👤 ' . $this->h($user->username) . "\n\n"
             . "Ab seedha likho: <i>1 din ka key 10 logo ke liye</i>\n"
-            . "Ya neeche ke buttons use karo.",
-            $this->keyboard()
+            . "Ya neeche ke buttons use karo."
         );
     }
 
@@ -848,7 +847,7 @@ class TelegramBot
             . "🆔 Telegram ID: <code>" . $this->h($this->telegramId) . "</code>\n"
             . "🔗 Linked: " . $this->dateLabel($link->linked_at ?? null);
 
-        $this->reply($text);
+        $this->replyWithMenu($text);
     }
 
     private function balance(): void
@@ -869,7 +868,7 @@ class TelegramBot
             . $this->divider . "\n"
             . "👑 @KAMLESHMODZZ";
 
-        $this->reply($text);
+        $this->replyWithMenu($text);
     }
 
     private function generate(array $args): void
@@ -1142,7 +1141,7 @@ class TelegramBot
         $total = $countBuilder->countAllResults();
 
         if (empty($rows)) {
-            $this->reply("🔑 Abhi koi key nahi hai.\n\n🔑 Key banao button dabao.");
+            $this->replyWithMenu("🔑 Abhi koi key nahi hai.\n\n🔑 Key banao button dabao.");
 
             return;
         }
@@ -1464,17 +1463,45 @@ class TelegramBot
         $this->schemaReady = true;
     }
 
-    private function reply(string $text, array $extra = []): void
+    private function reply(string $text, array $extra = []): array
     {
         if ($this->chatId === null) {
-            return;
+            return [];
         }
 
         if (mb_strlen($text) > 4000) {
             $text = mb_substr($text, 0, 3990) . "\n…";
         }
 
-        $this->api->sendMessage($this->chatId, $text, $extra);
+        return $this->api->sendMessage($this->chatId, $text, $extra);
+    }
+
+    /**
+     * Send a reply with the main menu keyboard attached and pin it, so the
+     * buttons stay on top of the user's chat even after a wrong typed input.
+     */
+    private function replyWithMenu(string $text): void
+    {
+        $sent = $this->reply($text, $this->keyboard());
+        $this->pinMenu($sent);
+    }
+
+    /**
+     * Pin the most recently sent menu message. Telegram keeps only one pinned
+     * message per chat, so this replaces the previous menu silently.
+     */
+    private function pinMenu(array $sent): void
+    {
+        $messageId = $sent['result']['message_id'] ?? null;
+        if ($messageId === null || $this->chatId === null) {
+            return;
+        }
+
+        try {
+            $this->api->pinChatMessage($this->chatId, (int) $messageId);
+        } catch (\Throwable $e) {
+            log_message('error', 'Telegram pinMenu failed: {message}', ['message' => $e->getMessage()]);
+        }
     }
 
     private function keyboard(): array

@@ -136,6 +136,20 @@ class TelegramApi
         ], $extra));
     }
 
+    /**
+     * Pin a message in a chat so the menu stays on top of every user's screen.
+     * In private chats the bot may pin without admin rights. Only one message
+     * stays pinned, so re-pinning simply replaces the old menu.
+     */
+    public function pinChatMessage($chatId, int $messageId, bool $disableNotification = true): array
+    {
+        return $this->call('pinChatMessage', [
+            'chat_id'              => $chatId,
+            'message_id'           => $messageId,
+            'disable_notification' => $disableNotification,
+        ]);
+    }
+
     public function setWebhook(string $url, string $secret): array
     {
         return $this->call('setWebhook', [
