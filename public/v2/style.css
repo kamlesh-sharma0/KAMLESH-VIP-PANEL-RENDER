@@ -1246,3 +1246,8 @@ h1,h2,h3,.btn,.brand-name,.hero-label,.hero-amount,.stat .val,.nav-link,.role-ch
 @media (max-width: 420px) {
   .size-seg button { font-size: 0.58rem; padding: 7px 0; }
 }
+
+/* Sidebar Bot + Contact links */
+.bot-nav { color: #0b63e5 !important; font-weight: 800 !important; border-left: 3px solid #0b63e5; }
+.contact-nav { color: #229ED9 !important; font-weight: 700 !important; text-decoration: none; }
+.saldo-mini .lbl#sideRoleLabel { color: #0b63e5; font-weight: 900; letter-spacing: .12em; }

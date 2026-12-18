@@ -73,7 +73,7 @@ const seedUsers = [
 ];
 
 const seedRefs = [
-  { id: 1, code: "KAMLESH10", level: "Owner",  saldo: 0,   days: 30, used: 0, created: "Today" },
+  { id: 1, code: "@KAMLESHMODZZ", level: "Owner",  saldo: 0,   days: 30, used: 0, created: "Today" },
   { id: 2, code: "VIP2026",   level: "Reseller", saldo: 100, days: 15, used: 3, created: "12 Dec 2026" }
 ];
 
@@ -254,6 +254,9 @@ function applyRole() {
 function renderSecurity() {
   const who = $("#securityUser");
   if (who) who.textContent = "Signed in as @" + (state.username || "user");
+  const roleText = state.role === "owner" ? "OWNER" : state.role === "admin" ? "ADMIN" : "RESELLER";
+  const sideRole = $("#sideRoleLabel");
+  if (sideRole) sideRole.textContent = roleText;
   const role = $("#securityRole");
   if (role) {
     role.textContent = state.role === "owner" ? "Owner" : state.role === "admin" ? "Admin" : "Reseller";
@@ -334,7 +337,7 @@ function syncAppearanceControls() {
   if ($("#setFont")) $("#setFont").value = a.font || "serif";
   if ($("#accentColor")) $("#accentColor").value = a.accent;
   $$("#accentSwatches .swatch").forEach(b => b.classList.toggle("active", (b.dataset.accent || "").toLowerCase() === a.accent.toLowerCase()));
-  $$("#sizeSeg button").forEach(b => b.classList.toggle("active", b.dataset.size === a.size));
+  if ($("#sizeSelect")) $("#sizeSelect").value = a.size || "normal";
 }
 
 function setAppearance(patch, opts = {}) {
@@ -401,11 +404,9 @@ function statusPill(status) {
 }
 
 function keyCard(k) {
-  // Never render hundreds of dots — cap at 10 and show the real count as text.
-  const dotCount = Math.min(Math.max(k.max, 1), 10);
-  const shownDevices = Math.min(k.devices, dotCount);
-  const dots = Array.from({ length: dotCount }, (_, i) =>
-    `<i class="${i < shownDevices ? (k.devices >= k.max ? "full" : "on") : ""}"></i>`).join("");
+  // Single status dot: amber when at least one device used the key, else grey.
+  const used = (k.devices || 0) > 0;
+  const dots = `<i class="${used ? "full" : ""}"></i>`;
   return `
     <div class="key-card">
       <div class="kc-top">
@@ -513,12 +514,19 @@ function rolePill(role) {
   return `<span class="pill ${cls}">${role === "Owner" ? ic("crown", "i") + " " : ""}${role}</span>`;
 }
 
+let userPage = 1;
+const USER_PAGE_SIZE = 10;
+
 function renderUsers() {
   const owner = isOwnerRole();
   const q = userSearch.trim().toLowerCase();
   const list = state.users.filter(u => !q || u.name.toLowerCase().includes(q) || u.role.toLowerCase().includes(q));
+  const pages = Math.max(1, Math.ceil(list.length / USER_PAGE_SIZE));
+  if (userPage > pages) userPage = pages;
+  const start = (userPage - 1) * USER_PAGE_SIZE;
+  const items = list.slice(start, start + USER_PAGE_SIZE);
   const box = $("#usersList");
-  box.innerHTML = list.length ? list.map(u => `
+  let html = items.length ? items.map(u => `
     <div class="row-item">
       <div class="avatar-sm ${u.role === "Owner" ? "violet" : u.role === "Admin" ? "green" : ""}">${esc(u.name.slice(0, 2))}</div>
       <div class="row-main">
@@ -533,8 +541,30 @@ function renderUsers() {
         </button>` : ""}
       </div>
     </div>`).join("") : emptyState("users", "No users found", "Clear the search.");
+  if (pages > 1) {
+    html += `<div class="pager" id="userPager">`;
+    html += `<button class="pager-btn" data-upage="prev" ${userPage === 1 ? "disabled" : ""}>‹ Prev</button>`;
+    for (let p = 1; p <= pages; p++) {
+      html += `<button class="pager-btn ${p === userPage ? "active" : ""}" data-upage="${p}">${p}</button>`;
+    }
+    html += `<button class="pager-btn" data-upage="next" ${userPage === pages ? "disabled" : ""}>Next ›</button>`;
+    html += `</div>`;
+  }
+  box.innerHTML = html;
   $("#userCount").textContent = state.users.length;
 }
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-upage]");
+  if (!btn) return;
+  const pages = Math.max(1, Math.ceil(state.users.length / USER_PAGE_SIZE));
+  const v = btn.dataset.upage;
+  if (v === "prev") userPage = Math.max(1, userPage - 1);
+  else if (v === "next") userPage = Math.min(pages, userPage + 1);
+  else userPage = Math.max(1, Math.min(pages, parseInt(v, 10) || 1));
+  renderUsers();
+  $("#usersList").scrollIntoView({ behavior: "smooth", block: "start" });
+});
 
 function renderRefs() {
   const box = $("#refList");
@@ -704,6 +734,9 @@ function renderBrandInputs() {
 function renderSecurity() {
   const who = $("#securityUser");
   if (who) who.textContent = "Signed in as @" + (state.username || "user");
+  const roleText = state.role === "owner" ? "OWNER" : state.role === "admin" ? "ADMIN" : "RESELLER";
+  const sideRole = $("#sideRoleLabel");
+  if (sideRole) sideRole.textContent = roleText;
   const role = $("#securityRole");
   if (role) {
     role.textContent = state.role === "owner" ? "Owner" : state.role === "admin" ? "Admin" : "Reseller";
@@ -909,12 +942,12 @@ function successModal(keys, plan, devices) {
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" id="dlKeys">${ic("download")} Download</button>
-      <button class="btn btn-soft" id="copyKeys">${ic("copy")} Copy all</button>
+      <button class="btn btn-soft" id="copyKeys">${ic("copy")} Copy</button>
       <button class="btn" data-close>Done</button>
     </div>`);
   $("#copyKeys").addEventListener("click", async () => {
     const ok = await copyText(codes);
-    toast(ok ? "All keys copied" : "Copy failed", ok ? "ok" : "err");
+    toast(ok ? "Key copied" : "Copy failed", ok ? "ok" : "err");
   });
   $("#dlKeys").addEventListener("click", () => {
     downloadText("kamlesh-keys.txt", `KAMLESH VIP PANEL — generated keys\n${new Date().toLocaleString()}\n\n${codes}\n`);
@@ -1333,10 +1366,9 @@ document.addEventListener("click", (e) => {
     return;
   }
 
-  const sizeBtn = e.target.closest("#sizeSeg button");
-  if (sizeBtn) {
-    setAppearance({ size: sizeBtn.dataset.size });
-    toast("Text size: " + sizeBtn.textContent.trim());
+  if (e.target && e.target.id === "sizeSelect") {
+    setAppearance({ size: e.target.value });
+    toast("Text size: " + (e.target.selectedOptions[0]?.textContent || e.target.value));
     return;
   }
 
@@ -1390,7 +1422,7 @@ document.addEventListener("click", (e) => {
     toast("Announcement hidden");
     return;
   }
-  if (e.target.closest("#bellBtn")) { toast("3 new notifications · all keys healthy"); return; }
+
   if (e.target.closest("#avatarBtn")) { go("settings"); return; }
   if (e.target.closest("#logoutBtn") || e.target.closest("#logoutBtn2")) { logout(); return; }
 
@@ -1522,14 +1554,18 @@ $("#settingsForm").addEventListener("submit", (e) => {
   toast("Settings saved successfully");
 });
 
-// Floating Telegram button -> open Settings and focus the chat-id field.
-$("#tgFab").addEventListener("click", () => {
+// Floating Telegram button + sidebar Bot -> open Settings Telegram card.
+function openTelegramPage() {
   go("settings");
   setTimeout(() => {
+    const card = $("#tgChatId")?.closest(".card");
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
     const input = $("#tgChatId");
-    if (input) { input.focus(); input.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    if (input) input.focus();
   }, 120);
-});
+}
+$("#tgFab").addEventListener("click", openTelegramPage);
+$("#botNavBtn").addEventListener("click", openTelegramPage);
 
 // Telegram chat-id linking (old DB table, old bot system).
 $("#telegramForm").addEventListener("submit", async (e) => {

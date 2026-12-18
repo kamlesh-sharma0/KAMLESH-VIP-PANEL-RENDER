@@ -121,7 +121,7 @@
       </label>
       <label class="field">
         <span>Referral code</span>
-        <input class="input" name="referral" placeholder="Get it from the owner, e.g. KAMLESH10" required>
+        <input class="input" name="referral" placeholder="Referral code (e.g. @KAMLESHMODZZ)" required>
       </label>
       <button class="btn btn-block" type="submit">
         <svg class="i"><use href="#i-spark"/></svg> Create Account
@@ -150,10 +150,6 @@
     </a>
     <div class="topbar-right">
       <span class="role-chip" id="roleChip">OWNER</span>
-      <button class="icon-btn" id="bellBtn" aria-label="Notifications">
-        <svg class="i"><use href="#i-bell"/></svg>
-        <span class="dot" id="bellDot"></span>
-      </button>
       <div class="avatar" id="avatarBtn" title="Settings">K</div>
     </div>
   </header>
@@ -161,6 +157,7 @@
   <div class="app-body">
     <aside class="sidebar" id="sidebar">
       <div class="saldo-mini">
+        <div class="lbl" id="sideRoleLabel">OWNER</div>
         <div class="lbl" id="sideSaldoLabel">TOTAL CREDITS</div>
         <div class="amt" id="sideSaldo">$1,845,200</div>
         <div class="tag" id="sideSaldoTag"></div>
@@ -168,6 +165,7 @@
 
       <div class="nav-section">PANEL</div>
       <button class="nav-link active" data-page="dashboard"><svg class="i"><use href="#i-home"/></svg> Dashboard</button>
+      <button class="nav-link" data-page="dashboard" data-goto-generate><svg class="i"><use href="#i-plus"/></svg> Generate Key</button>
       <button class="nav-link" data-page="keys"><svg class="i"><use href="#i-key"/></svg> Keys <span class="badge" id="navKeyCount">12</span></button>
       <button class="nav-link" data-page="pricing"><svg class="i"><use href="#i-tag"/></svg> Pricing</button>
 
@@ -178,7 +176,10 @@
 
       <div class="nav-section">SYSTEM</div>
       <button class="nav-link" data-page="settings"><svg class="i"><use href="#i-gear"/></svg> Settings</button>
+      <button class="nav-link bot-nav" id="botNavBtn"><svg class="i"><use href="#i-send"/></svg> Bot</button>
       <button class="nav-link" id="logoutBtn"><svg class="i"><use href="#i-logout"/></svg> Logout</button>
+
+      <a class="nav-link contact-nav" href="https://t.me/KAMLESHMODZZ" target="_blank" rel="noopener"><svg class="i"><use href="#i-send"/></svg> Contact @KAMLESHMODZZ</a>
 
       <div class="side-foot"><b>KAMLESH VIP PANEL</b><br>V2.0 · LIVE</div>
     </aside>
@@ -279,7 +280,7 @@
           </section>
         </div>
 
-        <div class="footer-note">© 2026 <b>KAMLESH VIP PANEL</b> · LIVE PANEL · REAL ACCOUNTS & KEYS</div>
+
       </section>
 
       <!-- ================= KEYS ================= -->
@@ -436,7 +437,7 @@
           </section>
         </div>
 
-        <section class="card">
+        <section class="card owner-only">
           <div class="card-head">
             <div class="card-title">
               <span class="icon-tile red"><svg class="i"><use href="#i-alert"/></svg></span>
@@ -664,15 +665,15 @@
                 </label>
               </div>
             </div>
-            <div class="field span-2">
+            <label class="field span-2">
               <span>Text size</span>
-              <div class="size-seg" id="sizeSeg">
-                <button type="button" data-size="compact">Compact</button>
-                <button type="button" data-size="normal" class="active">Normal</button>
-                <button type="button" data-size="large">Large</button>
-                <button type="button" data-size="xl">Extra Large</button>
-              </div>
-            </div>
+              <select class="select" id="sizeSelect">
+                <option value="compact">Compact</option>
+                <option value="normal" selected>Normal</option>
+                <option value="large">Large</option>
+                <option value="xl">Extra Large</option>
+              </select>
+            </label>
             <div class="span-2 inline" style="justify-content:flex-end">
               <button type="button" class="btn btn-ghost" id="resetAppearanceBtn"><svg class="i"><use href="#i-refresh"/></svg> Reset look</button>
               <button class="btn" type="submit"><svg class="i"><use href="#i-check"/></svg> Save Appearance</button>
@@ -822,7 +823,7 @@
     <button data-page="keys"><svg class="i"><use href="#i-key"/></svg><span>Keys</span></button>
     <button data-page="dashboard" data-goto-generate><svg class="i"><use href="#i-plus"/></svg><span>Generate</span></button>
     <button data-page="owner"><svg class="i"><use href="#i-shield"/></svg><span>Owner</span></button>
-    <button data-page="users"><svg class="i"><use href="#i-users"/></svg><span>Users</span></button>
+    <button data-page="settings"><svg class="i"><use href="#i-gear"/></svg><span>Settings</span></button>
   </nav>
 </div>
 
