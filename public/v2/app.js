@@ -401,8 +401,11 @@ function statusPill(status) {
 }
 
 function keyCard(k) {
-  const dots = Array.from({ length: Math.max(k.max, 1) }, (_, i) =>
-    `<i class="${i < k.devices ? (k.devices >= k.max ? "full" : "on") : ""}"></i>`).join("");
+  // Never render hundreds of dots — cap at 10 and show the real count as text.
+  const dotCount = Math.min(Math.max(k.max, 1), 10);
+  const shownDevices = Math.min(k.devices, dotCount);
+  const dots = Array.from({ length: dotCount }, (_, i) =>
+    `<i class="${i < shownDevices ? (k.devices >= k.max ? "full" : "on") : ""}"></i>`).join("");
   return `
     <div class="key-card">
       <div class="kc-top">
@@ -422,7 +425,7 @@ function keyCard(k) {
         <span class="small muted" style="font-size:0.656rem">Devices</span>
         <div class="dev-dots">${dots}</div>
         <span class="small" style="font-size:0.656rem;font-weight:700">${k.devices}/${k.max}</span>
-        <span class="small muted" style="margin-left:auto;font-size:0.625rem">${esc(k.created)}</span>
+        <span class="small muted" style="font-size:0.625rem;white-space:nowrap">${esc(k.created)}</span>
       </div>
     </div>`;
 }
@@ -436,6 +439,9 @@ function renderRecent() {
   box.innerHTML = state.keys.slice(0, 3).map(keyCard).join("");
 }
 
+let keyPage = 1;
+const KEY_PAGE_SIZE = 50;
+
 function renderKeys() {
   const q = keySearch.trim().toLowerCase();
   const list = state.keys.filter(k => {
@@ -443,12 +449,39 @@ function renderKeys() {
     const okSearch = !q || k.code.toLowerCase().includes(q) || k.game.toLowerCase().includes(q) || k.planLabel.toLowerCase().includes(q);
     return okFilter && okSearch;
   });
+  const pages = Math.max(1, Math.ceil(list.length / KEY_PAGE_SIZE));
+  if (keyPage > pages) keyPage = pages;
+  const start = (keyPage - 1) * KEY_PAGE_SIZE;
+  const pageItems = list.slice(start, start + KEY_PAGE_SIZE);
   const box = $("#keysList");
-  box.innerHTML = list.length
-    ? list.map(keyCard).join("")
+  let html = pageItems.length
+    ? pageItems.map(keyCard).join("")
     : emptyState("search", "No keys found", "Change the filter or generate a new key.");
+  if (pages > 1) {
+    html += `<div class="pager" id="keyPager">`;
+    html += `<button class="pager-btn" data-kpage="prev" ${keyPage === 1 ? "disabled" : ""}>‹ Prev</button>`;
+    for (let p = 1; p <= pages; p++) {
+      html += `<button class="pager-btn ${p === keyPage ? "active" : ""}" data-kpage="${p}">${p}</button>`;
+    }
+    html += `<button class="pager-btn" data-kpage="next" ${keyPage === pages ? "disabled" : ""}>Next ›</button>`;
+    html += `</div>`;
+  }
+  box.innerHTML = html;
   $$("#keyFilters .chip").forEach(ch => ch.classList.toggle("active", ch.dataset.filter === keyFilter));
 }
+
+// Pagination clicks (delegated: buttons are recreated on each render).
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-kpage]");
+  if (!btn) return;
+  const pages = Math.max(1, Math.ceil(state.keys.length / KEY_PAGE_SIZE));
+  const v = btn.dataset.kpage;
+  if (v === "prev") keyPage = Math.max(1, keyPage - 1);
+  else if (v === "next") keyPage = Math.min(pages, keyPage + 1);
+  else keyPage = Math.max(1, Math.min(pages, parseInt(v, 10) || 1));
+  renderKeys();
+  $("#keysList").scrollIntoView({ behavior: "smooth", block: "start" });
+});
 
 function renderPricing() {
   const box = $("#pricingList");
@@ -493,6 +526,7 @@ function renderUsers() {
         <div class="sub">${u.keys} keys · balance ${u.saldo === "Unlimited" ? "∞ Unlimited" : money(u.saldo)} · <span style="color:${u.status === "Banned" ? "var(--red)" : "var(--green)"};font-weight:700">${u.status}</span></div>
       </div>
       <div class="row-side">
+        ${owner ? `<button class="icon-btn" data-act="edit-user" data-id="${u.id}" title="Edit user">${ic("edit")}</button>` : ""}
         ${isMainOwner() && u.role !== "Owner" ? `<button class="btn btn-soft btn-sm" data-act="make-owner" data-id="${u.id}">${ic("crown")} Make Owner</button>` : ""}
         ${owner ? `<button class="icon-btn ${u.status === "Banned" ? "" : "danger"}" data-act="ban-user" data-id="${u.id}" title="${u.status === "Banned" ? "Unban" : "Ban"}">
           ${ic(u.status === "Banned" ? "check" : "ban")}
@@ -715,7 +749,7 @@ function renderAll() {
 
 function updatePrice() {
   const plan = state.plans.find(p => String(p.id) === $("#genDuration").value) || state.plans[0];
-  const devices = Math.max(1, Math.min(10, parseInt($("#genDevices").value || "1", 10)));
+  const devices = Math.max(1, parseInt($("#genDevices").value || "1", 10));
   const count = Math.max(1, parseInt($("#genCount").value || "1", 10));
   const total = (plan.per || 0) * devices * count;
   $("#genPrice").textContent = money(total);
@@ -919,6 +953,56 @@ function extendModal(id) {
   });
 }
 
+function editUserModal(userId) {
+  const u = state.users.find(x => x.id === userId);
+  if (!u) return;
+  const saldoVal = String(u.saldo).replace(/[^0-9]/g, "");
+  openModal(`
+    ${modalHead("Edit User", "edit", "blue")}
+    <div class="modal-body">
+      <div class="modal-note">@${esc(u.username)} · ${esc(u.role)}</div>
+      <div class="form-grid" style="margin-top:12px">
+        <label class="field"><span>Name</span><input class="input" id="euName" value="${esc(u.name)}"></label>
+        <label class="field"><span>Email</span><input class="input" id="euEmail" value="${esc(u.email || "")}"></label>
+        <label class="field"><span>Balance</span><input class="input" id="euSaldo" inputmode="numeric" value="${esc(saldoVal)}"></label>
+        <label class="field"><span>Role</span><select class="input" id="euRole">
+          <option value="Owner" ${u.role === "Owner" ? "selected" : ""}>Owner</option>
+          <option value="Admin" ${u.role === "Admin" ? "selected" : ""}>Admin</option>
+          <option value="Reseller" ${u.role === "Reseller" ? "selected" : ""}>Reseller</option>
+        </select></label>
+        <label class="field"><span>New password (blank = keep)</span><input class="input" id="euPass" type="password" autocomplete="new-password"></label>
+        <label class="field"><span>Status</span><select class="input" id="euStatus">
+          <option value="active" ${u.status === "Active" ? "selected" : ""}>Active</option>
+          <option value="banned" ${u.status === "Banned" ? "selected" : ""}>Banned</option>
+        </select></label>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>Cancel</button>
+      <button class="btn" id="doEditUser">${ic("check")} Save Changes</button>
+    </div>`);
+  $("#doEditUser").addEventListener("click", async () => {
+    try {
+      const body = {
+        name: $("#euName").value.trim(),
+        email: $("#euEmail").value.trim(),
+        saldo: $("#euSaldo").value.trim(),
+        role: $("#euRole").value,
+        status: $("#euStatus").value,
+      };
+      const pass = $("#euPass").value;
+      if (pass) body.password = pass;
+      const data = await api(`/users/${userId}`, { method: "PATCH", body });
+      Object.assign(u, data.user);
+      closeModal();
+      renderUsers();
+      toast(`${u.name} updated`);
+    } catch (err) {
+      toast(err.message || "Update failed", "err");
+    }
+  });
+}
+
 function creditsModal(userId) {
   if ((state.role || "owner") !== "owner") {
     toast("Owner access required", "err");
@@ -1045,7 +1129,7 @@ async function generateKeys(e) {
   const plan = state.plans.find(p => String(p.id) === $("#genDuration").value);
   if (!plan) { toast("Select a duration", "err"); return; }
   const game = $("#genGame").value || "PUBG";
-  const devices = Math.max(1, Math.min(10, parseInt($("#genDevices").value || "1", 10)));
+  const devices = Math.max(1, parseInt($("#genDevices").value || "1", 10));
   const count = Math.max(1, parseInt($("#genCount").value || "1", 10));
   const btn = e.target.querySelector('button[type="submit"]');
   if (btn) btn.disabled = true;
@@ -1159,6 +1243,10 @@ function handleUserAction(act, id) {
     creditsModal(id);
     return;
   }
+  if (act === "edit-user") {
+    editUserModal(id);
+    return;
+  }
   if (act === "ban-user") {
     const nextStatus = u.status === "Banned" ? 1 : 0;
     api(`/users/${id}`, { method: "PATCH", body: { status: nextStatus } })
@@ -1263,7 +1351,7 @@ document.addEventListener("click", (e) => {
     const act = keyBtn.dataset.act;
     const id = Number(keyBtn.dataset.id);
     if (["copy-key", "extend-key", "delete-key"].includes(act)) handleKeyAction(act, id);
-    else if (["ban-user", "make-owner"].includes(act)) handleUserAction(act, id);
+    else if (["ban-user", "make-owner", "edit-user"].includes(act)) handleUserAction(act, id);
     else if (["toggle-bot", "delete-bot", "edit-bot"].includes(act)) handleBotAction(act, id);
     else if (act === "copy-ref") {
       const r = state.refs.find(x => x.id === id);

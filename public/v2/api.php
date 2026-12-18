@@ -158,10 +158,10 @@ if ($path === 'bootstrap') {
     // Owner/admin see every key; reseller sees only their own.
     // No LIMIT — every user and every key must always appear.
     if ($isOwner || $role === 'admin') {
-        $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator
+        $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator, created_at
                       FROM keys_code ORDER BY id_keys DESC");
     } else {
-        $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator
+        $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator, created_at
                       FROM keys_code WHERE registrator = '" . esc($uname) . "' ORDER BY id_keys DESC");
     }
     $keyList = [];
@@ -180,9 +180,9 @@ if ($path === 'bootstrap') {
         } else {
             $st = 'unused';
         }
-        $created = $k['expired_date']
-            ? date('d M', strtotime((string) $k['expired_date']))
-            : 'Just now';
+        $created = ! empty($k['created_at'])
+            ? date('d M y', strtotime((string) $k['created_at']))
+            : (! empty($k['expired_date']) ? date('d M y', strtotime((string) $k['expired_date'])) : 'Just now');
         $keyList[] = [
             'id' => $k['user_key'],
             'code' => $k['user_key'],
@@ -338,15 +338,36 @@ if (preg_match('~^users/(\d+)/credits$~', $path, $m) && $method === 'POST') {
 }
 if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'PATCH') {
     $id = (int) $m[1];
+    $fields = [];
     if (isset($body['status'])) {
-        $st = $body['status'] === 'active' ? 1 : 0;
-        q("UPDATE users SET status = $st WHERE id_users = $id");
+        $fields[] = 'status = ' . ($body['status'] === 'active' ? 1 : 0);
     }
     if (isset($body['role'])) {
         $lvl = $body['role'] === 'Owner' ? 1 : ($body['role'] === 'Admin' ? 2 : 3);
-        q("UPDATE users SET level = $lvl WHERE id_users = $id");
+        $fields[] = 'level = ' . $lvl;
     }
-    j(['ok' => true]);
+    if (isset($body['name'])) { $fields[] = "fullname = '" . esc($body['name']) . "'"; }
+    if (isset($body['email'])) { $fields[] = "email = '" . esc($body['email']) . "'"; }
+    if (isset($body['saldo'])) {
+        $sv = trim((string) $body['saldo']);
+        if (is_numeric($sv)) { $fields[] = 'saldo = ' . (int) $sv; }
+    }
+    if (isset($body['password']) && (string) $body['password'] !== '') {
+        $ph = password_hash(oldHash((string) $body['password']), PASSWORD_DEFAULT, ['cost' => 8]);
+        $fields[] = "password = '" . esc($ph) . "'";
+    }
+    if ($fields) { q("UPDATE users SET " . implode(', ', $fields) . " WHERE id_users = $id"); }
+    $u = one("SELECT id_users, username, fullname, email, level, saldo, status FROM users WHERE id_users = $id");
+    j([
+        'ok' => true,
+        'user' => [
+            'id' => (int) $u['id_users'],
+            'name' => $u['fullname'] ?: $u['username'],
+            'role' => (int) $u['level'] === 1 ? 'Owner' : ((int) $u['level'] === 2 ? 'Admin' : 'Reseller'),
+            'status' => (int) $u['status'] === 1 ? 'Active' : 'Banned',
+            'saldo' => (int) $u['saldo'] >= 2000000000 ? 'Unlimited' : number_format((int) $u['saldo']),
+        ],
+    ]);
 }
 
 // ---------------- keys generate ----------------
