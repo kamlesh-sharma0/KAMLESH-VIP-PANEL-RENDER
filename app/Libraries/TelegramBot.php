@@ -140,6 +140,13 @@ class TelegramBot
                 return;
             }
 
+            // User replied to the key-delete prompt with the key to delete.
+            if ($this->isDeletePromptReply()) {
+                $this->deleteKey([$this->text]);
+
+                return;
+            }
+
             $this->route();
         } catch (\Throwable $e) {
             log_message('error', 'Telegram bot error: {message}', ['message' => $e->getMessage()]);
@@ -193,6 +200,10 @@ class TelegramBot
 
                 case 'mykeys':
                     $this->myKeys([]);
+                    break;
+
+                case 'deletekey':
+                    $this->promptKeyDelete();
                     break;
 
                 case 'balance':
@@ -333,6 +344,34 @@ class TelegramBot
         $prompt  = (string) ($this->replyTo['text'] ?? '');
 
         return $fromBot && stripos($prompt, 'broadcast') !== false;
+    }
+
+    /**
+     * Ask the user to reply with the key to delete (force_reply keeps the
+     * input focused and the reply linked to this prompt).
+     */
+    private function promptKeyDelete(): void
+    {
+        $this->reply(
+            "🗑 <b>KEY DELETE</b>\n\n"
+            . 'Delete karne ki key neeche bhejo.',
+            ['reply_markup' => ['force_reply' => true, 'input_field_placeholder' => 'Key likho']]
+        );
+    }
+
+    /**
+     * True when the user replied to the "key delete" prompt with a key code.
+     */
+    private function isDeletePromptReply(): bool
+    {
+        if (! is_array($this->replyTo)) {
+            return false;
+        }
+
+        $fromBot = ! empty($this->replyTo['from']['is_bot']);
+        $prompt  = (string) ($this->replyTo['text'] ?? '');
+
+        return $fromBot && stripos($prompt, 'key delete') !== false;
     }
 
     /**
@@ -1125,8 +1164,7 @@ class TelegramBot
 
         $builder = $this->db->table('keys_code')
             ->select('user_key, game, duration, expired_date, max_devices, devices, status, registrator, created_at')
-            ->orderBy('id_keys', 'DESC')
-            ->limit(10);
+            ->orderBy('id_keys', 'DESC');
 
         if (! $global) {
             $builder->where('registrator', $user->username);
@@ -1165,12 +1203,14 @@ class TelegramBot
                 . ' • ' . $expiry . $who;
         }
 
-        if ($total > 10) {
-            $lines[] = $this->divider;
-            $lines[] = 'Showing 10 of ' . number_format($total) . ' keys.';
-        }
-
-        $this->reply(implode("\n", $lines));
+        // Delete button under the full key list.
+        $this->reply(implode("\n", $lines), [
+            'reply_markup' => [
+                'inline_keyboard' => [
+                    [['text' => '🗑️ Key Delete', 'callback_data' => 'deletekey']],
+                ],
+            ],
+        ]);
     }
 
     private function resetKey(array $args): void
