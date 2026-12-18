@@ -31,6 +31,24 @@ class TelegramBot
 
     private $replyTo = null;
 
+    /** @var array Message entities — needed to keep Telegram Premium emoji. */
+    private $entities = [];
+
+    /** Raw message text; entity offsets are relative to this, not the trimmed text. */
+    private $rawText = '';
+
+    /** Text slots the owner may edit straight from Telegram. */
+    private const EDIT_SLOTS = [
+        'welcome'  => 'Welcome / Start message',
+        'help'     => 'Help message',
+        'prices'   => 'Price list',
+        'owner'    => 'Owner contact message',
+        'no_text'  => 'Reply when a user sends no text',
+        'unknown'  => 'Unknown command reply',
+        'key_help' => 'Key request hint',
+        'fallback' => 'Generic fallback reply',
+    ];
+
     private $ownerId = '';
 
     private $schemaReady = false;
@@ -89,6 +107,12 @@ class TelegramBot
         $this->telegramId = (string) ($from['id'] ?? '');
         $this->chatId     = $chat['id'] ?? $this->telegramId;
         $this->text       = trim((string) ($message['text'] ?? $message['caption'] ?? ''));
+        $this->rawText    = (string) ($message['text'] ?? $message['caption'] ?? '');
+        foreach (['entities', 'caption_entities'] as $entityKey) {
+            if (is_array($message[$entityKey] ?? null)) {
+                $this->entities = array_merge($this->entities, $message[$entityKey]);
+            }
+        }
         $this->firstName  = trim((string) ($from['first_name'] ?? ''));
         $this->replyTo    = is_array($message['reply_to_message'] ?? null)
             ? $message['reply_to_message']
@@ -124,7 +148,7 @@ class TelegramBot
             }
 
             if ($this->text === '') {
-                $this->replyWithMenu('📎 Text bhejo.');
+                $this->replyWithMenu($this->customText('no_text', '📎 Text bhejo.'));
 
                 return;
             }
@@ -135,7 +159,14 @@ class TelegramBot
 
             // Owner replied to the broadcast prompt with the message to send.
             if ($this->isOwner() && $this->isBroadcastPromptReply()) {
-                $this->broadcast($this->text);
+                $this->broadcast($this->text, $this->entities);
+
+                return;
+            }
+
+            // Owner replied to an "Edit text" prompt: save the new text.
+            if ($this->isOwner() && $this->editPromptSlot() !== null) {
+                $this->saveEditText();
 
                 return;
             }
@@ -193,6 +224,22 @@ class TelegramBot
 
             $data = (string) ($callback['data'] ?? '');
 
+            // Owner-only text editor callbacks (prefixed, so the switch stays simple).
+            if (strpos($data, 'edit:') === 0 || strpos($data, 'editreset:') === 0) {
+                if (! $this->isOwner()) {
+                    $this->reply('❌ Sirf owner text edit kar sakta hai.');
+
+                    return;
+                }
+                if (strpos($data, 'editreset:') === 0) {
+                    $this->resetEditText(substr($data, 10));
+                } else {
+                    $this->promptEditText(substr($data, 5));
+                }
+
+                return;
+            }
+
             switch ($data) {
                 case 'key':
                     $this->generate([]);
@@ -220,6 +267,14 @@ class TelegramBot
 
                 case 'link':
                     $this->linkInfo();
+                    break;
+
+                case 'edit':
+                    if (! $this->isOwner()) {
+                        $this->reply('❌ Sirf owner text edit kar sakta hai.');
+                        break;
+                    }
+                    $this->editMenu();
                     break;
 
                 case 'broadcast':
@@ -330,6 +385,319 @@ class TelegramBot
         return $this->ownerId !== '' && $this->telegramId === $this->ownerId;
     }
 
+    // ------------------------------------------------------------------
+    // Owner text editor (with Telegram Premium emoji support)
+    // ------------------------------------------------------------------
+
+    /**
+     * Show the owner a button for every editable bot text.
+     */
+    private function editMenu(): void
+    {
+        if (! $this->isOwner()) {
+            $this->reply('❌ Sirf owner text edit kar sakta hai.');
+
+            return;
+        }
+
+        $rows    = [];
+        $buttons = [];
+
+        foreach (self::EDIT_SLOTS as $slot => $label) {
+            $row = $this->db->table('km_bot_texts')->select('html')
+                ->where('slot', $slot)->get()->getRow();
+            $state      = ($row && trim((string) $row->html) !== '') ? '✏️ Custom' : '🔹 Default';
+            $buttons[]  = [
+                'text'          => $state . ' · ' . $label,
+                'callback_data' => 'edit:' . $slot,
+            ];
+            if (count($buttons) === 2) {
+                $rows[]  = $buttons;
+                $buttons = [];
+            }
+        }
+
+        if ($buttons !== []) {
+            $rows[] = $buttons;
+        }
+
+        $this->reply(
+            "✏️ <b>BOT TEXT EDITOR</b>\n\n"
+            . "Jis text ko badalna hai uspe tap karo, phir naya message bhejo.\n"
+            . "Premium emoji apne Telegram se bhejo — bot unhe apne replies me dikhaega.\n\n"
+            . "Default wapas pane ke liye /editreset &lt;slot&gt; ya neeche wala button.",
+            ['reply_markup' => ['inline_keyboard' => $rows]]
+        );
+    }
+
+    /**
+     * Ask the owner to reply with the replacement text. The KMCEDIT marker is
+     * how we recognise that reply without any server-side pending state.
+     */
+    private function promptEditText(string $slot): void
+    {
+        if (! isset(self::EDIT_SLOTS[$slot])) {
+            $this->reply('❌ Ye text slot nahi mila.');
+
+            return;
+        }
+
+        $current = $this->customText($slot, '');
+        $preview = $current !== '' ? mb_substr(strip_tags($current), 0, 160) : '(default)';
+
+        $this->reply(
+            "✏️ <b>EDIT: " . $this->h(self::EDIT_SLOTS[$slot]) . "</b>\n\n"
+            . "Ab naya text bhejo (premium emoji ke saath).\n"
+            . "Current: " . $this->h($preview) . "\n\n"
+            . '<code>KMCEDIT:' . $slot . '</code>',
+            ['reply_markup' => [
+                'force_reply'             => true,
+                'input_field_placeholder' => 'Naya text + premium emoji',
+            ]]
+        );
+    }
+
+    /**
+     * Return the slot being edited when the owner replies to our prompt.
+     */
+    private function editPromptSlot(): ?string
+    {
+        if (! is_array($this->replyTo) || empty($this->replyTo['from']['is_bot'])) {
+            return null;
+        }
+
+        $prompt = (string) ($this->replyTo['text'] ?? '');
+        if (! preg_match('/KMCEDIT:([a-z_]+)/i', $prompt, $match)) {
+            return null;
+        }
+
+        $slot = $match[1];
+
+        return isset(self::EDIT_SLOTS[$slot]) ? $slot : null;
+    }
+
+    /**
+     * Store the owner's reply as ready-to-send HTML. Custom emoji entities are
+     * converted to <tg-emoji emoji-id="…">fallback</tg-emoji> so the bot can
+     * re-use the exact Premium emoji the owner typed.
+     */
+    private function saveEditText(): void
+    {
+        $slot = $this->editPromptSlot();
+        if ($slot === null) {
+            return;
+        }
+
+        $html = $this->entitiesToHtml($this->rawText, $this->entities);
+
+        if (trim(strip_tags($html)) === '' && strpos($html, '<tg-emoji') === false) {
+            $this->reply('✏️ Text khali hai. Dobara likho.');
+
+            return;
+        }
+
+        if (mb_strlen($html) > 3500) {
+            $this->reply('✏️ Text bahut lamba hai (max ~3000 characters).');
+
+            return;
+        }
+
+        $this->db->table('km_bot_texts')->where('slot', $slot)->delete();
+        $this->db->table('km_bot_texts')->insert([
+            'slot'       => $slot,
+            'html'       => $html,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->api->sendMessage($this->chatId, $html, [
+            'reply_markup' => ['inline_keyboard' => [[
+                ['text' => '✏️ Edit menu', 'callback_data' => 'edit'],
+                ['text' => '↩️ Default', 'callback_data' => 'editreset:' . $slot],
+            ]]],
+        ]);
+        $this->reply('✅ ' . $this->h(self::EDIT_SLOTS[$slot]) . ' save ho gaya. Upar preview dekho.');
+    }
+
+    /**
+     * Remove a custom text so the built-in default is used again.
+     */
+    private function resetEditText(string $slot): void
+    {
+        if (! isset(self::EDIT_SLOTS[$slot])) {
+            $this->reply('❌ Ye text slot nahi mila.');
+
+            return;
+        }
+
+        $this->db->table('km_bot_texts')->where('slot', $slot)->delete();
+        $this->reply('↩️ ' . $this->h(self::EDIT_SLOTS[$slot]) . ' default wapas aa gaya.');
+        $this->editMenu();
+    }
+
+    /**
+     * Fetch a custom text (already HTML-safe) and fill dynamic placeholders.
+     */
+    private function customText(string $slot, string $default): string
+    {
+        try {
+            $row = $this->db->table('km_bot_texts')->select('html')
+                ->where('slot', $slot)->get()->getRow();
+        } catch (\Throwable $e) {
+            return $default;
+        }
+
+        if (! $row || trim((string) $row->html) === '') {
+            return $default;
+        }
+
+        $link = '';
+        try {
+            $linkRow = $this->getLink();
+            $link    = $linkRow && ! empty($linkRow->username) ? (string) $linkRow->username : '';
+        } catch (\Throwable $e) {
+            $link = '';
+        }
+
+        return str_replace(
+            ['{name}', '{chat_id}', '{link}'],
+            [$this->h($this->firstName), $this->h($this->telegramId), $this->h($link)],
+            (string) $row->html
+        );
+    }
+
+    /**
+     * Convert a Telegram message + entities into safe HTML for parse_mode=HTML.
+     * Premium emoji become <tg-emoji> tags (the original emoji is kept as the
+     * required fallback). Overlapping entities are ignored to keep HTML valid.
+     */
+    private function entitiesToHtml(string $text, array $entities): string
+    {
+        $tags   = [
+            'bold'          => ['<b>', '</b>'],
+            'italic'        => ['<i>', '</i>'],
+            'underline'     => ['<u>', '</u>'],
+            'strikethrough' => ['<s>', '</s>'],
+            'code'          => ['<code>', '</code>'],
+            'pre'           => ['<pre>', '</pre>'],
+        ];
+        $ranges = [];
+
+        foreach ($entities as $entity) {
+            if (! is_array($entity)) {
+                continue;
+            }
+
+            $type = (string) ($entity['type'] ?? '');
+            $off  = (int) ($entity['offset'] ?? -1);
+            $len  = (int) ($entity['length'] ?? 0);
+            if ($off < 0 || $len <= 0) {
+                continue;
+            }
+
+            $start = $this->utf16ToByteOffset($text, $off);
+            $end   = $this->utf16ToByteOffset($text, $off + $len);
+            if ($end <= $start || $end > strlen($text)) {
+                continue;
+            }
+
+            if ($type === 'custom_emoji') {
+                $id = (string) ($entity['custom_emoji_id'] ?? '');
+                if ($id === '' || ! ctype_digit($id)) {
+                    continue;
+                }
+                $ranges[] = [
+                    's'     => $start,
+                    'e'     => $end,
+                    'open'  => '<tg-emoji emoji-id="' . $id . '">',
+                    'close' => '</tg-emoji>',
+                ];
+
+                continue;
+            }
+
+            if ($type === 'text_link') {
+                $url = (string) ($entity['url'] ?? '');
+                if ($url === '') {
+                    continue;
+                }
+                $ranges[] = [
+                    's'     => $start,
+                    'e'     => $end,
+                    'open'  => '<a href="' . $this->h($url) . '">',
+                    'close' => '</a>',
+                ];
+
+                continue;
+            }
+
+            if (isset($tags[$type])) {
+                $ranges[] = [
+                    's'     => $start,
+                    'e'     => $end,
+                    'open'  => $tags[$type][0],
+                    'close' => $tags[$type][1],
+                ];
+            }
+        }
+
+        usort($ranges, function ($a, $b) {
+            if ($a['s'] === $b['s']) {
+                return $b['e'] <=> $a['e'];
+            }
+
+            return $a['s'] <=> $b['s'];
+        });
+
+        $out    = '';
+        $cursor = 0;
+        foreach ($ranges as $range) {
+            if ($range['s'] < $cursor) {
+                continue; // overlapping entity — skip to keep HTML valid
+            }
+            $out .= $this->h(substr($text, $cursor, $range['s'] - $cursor));
+            $out .= $range['open']
+                . $this->h(substr($text, $range['s'], $range['e'] - $range['s']))
+                . $range['close'];
+            $cursor = $range['e'];
+        }
+        $out .= $this->h(substr($text, $cursor));
+
+        return $out;
+    }
+
+    /**
+     * Telegram entity offsets are UTF-16 code units; PHP needs byte offsets.
+     */
+    private function utf16ToByteOffset(string $text, int $target): int
+    {
+        if ($target <= 0) {
+            return 0;
+        }
+
+        $byte  = 0;
+        $units = 0;
+        $len   = strlen($text);
+
+        while ($byte < $len && $units < $target) {
+            $b = ord($text[$byte]);
+            if ($b < 0x80) {
+                $byte += 1;
+                $units += 1;
+            } elseif (($b & 0xE0) === 0xC0) {
+                $byte += 2;
+                $units += 1;
+            } elseif (($b & 0xF0) === 0xE0) {
+                $byte += 3;
+                $units += 1;
+            } else {
+                $byte += 4;
+                $units += 2; // astral character = UTF-16 surrogate pair
+            }
+        }
+
+        return $byte;
+    }
+
     /**
      * True when the owner replies to the "Broadcast" prompt. This keeps the
      * flow button-based: tap Broadcast, then reply with the message.
@@ -377,7 +745,7 @@ class TelegramBot
     /**
      * Send one message to every linked private chat. Owner only.
      */
-    private function broadcast(string $message): void
+    private function broadcast(string $message, array $entities = []): void
     {
         if (! $this->isOwner()) {
             $this->reply('❌ Sirf owner broadcast kar sakta hai.');
@@ -406,9 +774,19 @@ class TelegramBot
         $sent   = 0;
         $failed = 0;
 
+        // Keep Telegram Premium emoji from the owner's message: convert the
+        // entities once, then send HTML only when a custom emoji is present.
+        // Without one, plain text is kept so '<' and '&' never break anything.
+        $html       = $entities !== [] ? $this->entitiesToHtml($this->rawText, $entities) : '';
+        $hasPremium = strpos($html, '<tg-emoji') !== false;
+
         foreach ($rows as $row) {
-            // Plain text only: owner may type < or & which would break HTML.
-            $result = $this->api->call('sendMessage', [
+            $result = $this->api->call('sendMessage', $hasPremium ? [
+                'chat_id'                  => $row->telegram_id,
+                'text'                     => $html,
+                'parse_mode'               => 'HTML',
+                'disable_web_page_preview' => true,
+            ] : [
                 'chat_id'                  => $row->telegram_id,
                 'text'                     => $message,
                 'disable_web_page_preview' => true,
@@ -507,12 +885,24 @@ class TelegramBot
                 $this->stats();
                 break;
 
+            case '/edit':
+                $this->editMenu();
+                break;
+
+            case '/editreset':
+                if (! $this->isOwner()) {
+                    $this->reply('❌ Sirf owner text edit kar sakta hai.');
+                    break;
+                }
+                $this->resetEditText((string) ($args[0] ?? ''));
+                break;
+
             case '/broadcast':
                 $this->broadcast(implode(' ', $args));
                 break;
 
             default:
-                $this->replyWithMenu("❓ Samajh nahi aaya. Neeche ke buttons use karo.");
+                $this->replyWithMenu($this->customText('unknown', '❓ Samajh nahi aaya. Neeche ke buttons use karo.'));
         }
     }
 
@@ -539,6 +929,12 @@ class TelegramBot
 
             if (preg_match('/^(?:broadcast|bcast)\s+(.+)$/isu', $text, $match)) {
                 $this->broadcast($match[1]);
+
+                return;
+            }
+
+            if (preg_match('/\b(edit\s*text|text\s*edit|edit)\b/iu', $text)) {
+                $this->editMenu();
 
                 return;
             }
@@ -700,6 +1096,13 @@ class TelegramBot
             ]);
         }
 
+        $custom = $this->customText($welcome ? 'welcome' : 'help', '');
+        if ($custom !== '') {
+            $this->replyWithMenu($custom);
+
+            return;
+        }
+
         $link = $this->getLink();
         $who  = $link && $link->username
             ? '✅ Linked account: <b>' . $this->h($link->username) . '</b>'
@@ -726,6 +1129,13 @@ class TelegramBot
 
     private function prices(): void
     {
+        $custom = $this->customText('prices', '');
+        if ($custom !== '') {
+            $this->replyWithMenu($custom);
+
+            return;
+        }
+
         $lines = [
             "💵 <b>PRICE LIST</b>",
             '<i>Price per device. Devices × keys multiply the total.</i>',
@@ -748,6 +1158,13 @@ class TelegramBot
 
     private function ownerContact(): void
     {
+        $custom = $this->customText('owner', '');
+        if ($custom !== '') {
+            $this->replyWithMenu($custom);
+
+            return;
+        }
+
         $this->replyWithMenu(
             "👑 <b>KAMLESH VIP PANEL</b>\n\n"
             . $this->divider . "\n"
@@ -1561,7 +1978,10 @@ class TelegramBot
         ];
 
         if ($this->isOwner()) {
-            $rows[] = [array_merge(['text' => '📢 Broadcast', 'callback_data' => 'broadcast'], $green)];
+            $rows[] = [
+                array_merge(['text' => '📢 Broadcast', 'callback_data' => 'broadcast'], $green),
+                array_merge(['text' => '✏️ Edit text', 'callback_data' => 'edit'], $blue),
+            ];
         }
 
         return [
