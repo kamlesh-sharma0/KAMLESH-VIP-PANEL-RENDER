@@ -33,8 +33,6 @@ class TelegramBot
 
     private $ownerId = '';
 
-    private $botId = null;
-
     private $schemaReady = false;
 
     private $prices = [
@@ -139,11 +137,6 @@ class TelegramBot
             if ($this->isOwner() && $this->isBroadcastPromptReply()) {
                 $this->broadcast($this->text);
 
-                return;
-            }
-
-            // Owner replies to any other bot message -> edit that message in place.
-            if ($this->isOwner() && $this->editRepliedMessage()) {
                 return;
             }
 
@@ -340,83 +333,6 @@ class TelegramBot
         $prompt  = (string) ($this->replyTo['text'] ?? '');
 
         return $fromBot && stripos($prompt, 'broadcast') !== false;
-    }
-
-    /**
-     * Owner replies to any bot-sent message with new text -> edit that message
-     * in place (and keep its keyboard). Only messages the bot sent can be
-     * edited by a bot, so non-bot replies are ignored.
-     *
-     * @return bool true when a message was edited (caller should stop).
-     */
-    private function editRepliedMessage(): bool
-    {
-        if (! is_array($this->replyTo)) {
-            return false;
-        }
-
-        $replyFrom = $this->replyTo['from'] ?? [];
-        $fromBot   = ! empty($replyFrom['is_bot']);
-        $messageId = (int) ($this->replyTo['message_id'] ?? 0);
-        if (! $fromBot || $messageId <= 0 || $this->text === '') {
-            return false;
-        }
-
-        // Only messages sent by THIS bot can be edited. A reply to another
-        // bot's message (or a forward/quote of it) must be rejected early.
-        if ($this->botId === null) {
-            try {
-                $me = $this->api->getMe();
-                $this->botId = (int) ($me['result']['id'] ?? 0) ?: null;
-            } catch (\Throwable $e) {
-                $this->botId = null;
-            }
-        }
-        if ($this->botId !== null && (int) ($replyFrom['id'] ?? 0) !== $this->botId) {
-            return false;
-        }
-
-        // Broadcast prompts keep their own flow; never edit them.
-        if ($this->isBroadcastPromptReply()) {
-            return false;
-        }
-
-        // Telegram escapes HTML the owner types from the app (&lt;, &gt;,
-        // &amp;). Restore it, then turn any plain URL into a clickable link so
-        // the owner only has to paste the URL, not write HTML tags.
-        $text = $this->linkifyText($this->text);
-
-        try {
-            $res = $this->api->editMessageText(
-                $this->chatId,
-                $messageId,
-                $text,
-                $this->keyboard()
-            );
-            if (! empty($res['ok'])) {
-                // Remember it as the welcome template so the next /start shows
-                // this exact text to new users. Use {name} and {chat_id} as placeholders.
-                telegram_set_setting($this->db, 'welcome_text', $text);
-                $this->reply(
-                    "✅ Message update ho gaya.\n\n"
-                    . 'Ye text ab <b>welcome template</b> ke tarah save hai — agle /start par yahi dikhega.' . "\n"
-                    . 'Har user ka naam/ID ke liye <code>{name}</code> aur <code>{chat_id}</code> likho.'
-                );
-            } else {
-                $reason = (string) ($res['description'] ?? 'unknown error');
-                log_message('error', 'Telegram editMessageText rejected: {reason}', ['reason' => $reason]);
-                $this->reply(
-                    '❌ Edit nahi ho saka: <code>' . $this->h($reason) . '</code>' . "\n"
-                    . 'Sirf isi bot ki original (forward/quote nahi ki hui) message edit hoti hai. '
-                    . 'Asli bot message par Reply karke naya text bhejo.'
-                );
-            }
-        } catch (\Throwable $e) {
-            log_message('error', 'Telegram editMessageText failed: {message}', ['message' => $e->getMessage()]);
-            $this->reply('❌ Edit failed. Kuch galat ho gaya.');
-        }
-
-        return true;
     }
 
     /**
@@ -761,21 +677,10 @@ class TelegramBot
             ? '👋 Welcome' . ($displayName !== '' ? ', ' . $this->h($displayName) : '') . '!'
             : '❓ Madad';
 
-        $default = $heading . "\n\n"
+        $text = $heading . "\n\n"
             . 'Aapka Chat ID: <code>' . $this->h($this->telegramId) . "</code>\n"
             . $who . "\n\n"
             . '🔗 <a href="https://kamlesh-vip-panel.onrender.com">KAMLESH VIP PANEL kholein</a>';
-
-        // Owner can edit any bot message by replying to it; that text is saved
-        // as the welcome template and reused for every new /start.
-        $saved = telegram_get_setting($this->db, 'welcome_text');
-        $text  = $default;
-        if ($welcome && $saved !== null && trim($saved) !== '') {
-            $text = strtr($saved, [
-                '{name}'    => $this->h($displayName),
-                '{chat_id}' => $this->h($this->telegramId),
-            ]);
-        }
 
         $this->replyWithMenu($text);
     }
@@ -1669,43 +1574,6 @@ class TelegramBot
         }
 
         return date('d M Y, h:i A', $timestamp);
-    }
-
-    /**
-     * Restore HTML entities Telegram sends back from typed text, then turn
-     * plain URLs (http/https/t.me) into clickable <a> links. Already-linked
-     * URLs are left alone. Keeps owner-typed links working without HTML knowledge.
-     */
-    private function linkifyText(string $text): string
-    {
-        // Telegram escapes <, > and & that the owner types in the app.
-        $text = str_replace(['&lt;', '&gt;', '&amp;'], ['<', '>', '&'], $text);
-
-        // Protect links the owner already wrote as HTML <a>...</a>, so they
-        // are not wrapped a second time.
-        $protected = [];
-        $text = preg_replace_callback('~<a\s[^>]*href=[\"\']?[^\"\'>\s]+[\"\']?[^>]*>.*?</a>~isu', static function (array $m) use (&$protected): string {
-            $key = "\x00LINK" . count($protected) . "\x00";
-            $protected[$key] = $m[0];
-
-            return $key;
-        }, $text) ?? $text;
-
-        $pattern = '~(?<![\w@])(https?://[^\s<>"\']+|t\.me/[A-Za-z0-9_]+)~iu';
-        $text = preg_replace_callback($pattern, static function (array $m): string {
-            $url = $m[1];
-            $trailing = '';
-            // Keep a trailing punctuation mark outside the link.
-            if (preg_match('/[.,!?)\]]$/u', $url)) {
-                $trailing = substr($url, -1);
-                $url = rtrim($url, $trailing);
-            }
-            $safe = htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-
-            return '<a href="' . $safe . '">' . $safe . '</a>' . $trailing;
-        }, $text) ?? $text;
-
-        return str_replace(array_keys($protected), array_values($protected), $text);
     }
 
     private function h($value): string
