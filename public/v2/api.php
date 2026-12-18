@@ -134,7 +134,19 @@ if ($path === 'auth/password' && $method === 'POST') {
 
 // ---------------- bootstrap (full UI state from old DB) ----------------
 if ($path === 'bootstrap') {
-    if ($method === 'PUT') { j(['ok' => true]); }
+    if ($method === 'PUT') {
+        // Persist UI state (announcement, branding, appearance) in old DB.
+        q("CREATE TABLE IF NOT EXISTS v2_settings (
+             setting_key VARCHAR(64) PRIMARY KEY,
+             setting_value TEXT,
+             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+           )");
+        $st = $body['state'] ?? [];
+        $json = json_encode($st, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        q("DELETE FROM v2_settings WHERE setting_key = 'ui_state'");
+        q("INSERT INTO v2_settings (setting_key, setting_value) VALUES ('ui_state', '" . esc($json) . "')");
+        j(['ok' => true]);
+    }
 
     $uname = tokenUser() ?: 'srcwala1';
     $user = one("SELECT * FROM users WHERE username = '" . esc($uname) . "' LIMIT 1");
@@ -144,8 +156,14 @@ if ($path === 'bootstrap') {
     $isOwner = ($role === 'owner');
     $uname = $user['username'];
 
-    $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator
-                  FROM keys_code WHERE registrator = '" . esc($uname) . "' ORDER BY id_keys DESC LIMIT 500");
+    // Owner/admin see every key; reseller sees only their own.
+    if ($isOwner || $role === 'admin') {
+        $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator
+                      FROM keys_code ORDER BY id_keys DESC LIMIT 500");
+    } else {
+        $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator
+                      FROM keys_code WHERE registrator = '" . esc($uname) . "' ORDER BY id_keys DESC LIMIT 500");
+    }
     $keyList = [];
     foreach ($keys as $k) {
         $used = $k['devices'] ? count(array_filter(explode(',', (string) $k['devices']))) : 0;
@@ -241,6 +259,14 @@ if ($path === 'bootstrap') {
     // Telegram link (old table) for this user.
     $tg = one("SELECT telegram_id FROM telegram_links WHERE id_users = " . (int) $user['id_users'] . " LIMIT 1");
 
+    // Saved UI state (announcement/branding) from old DB, if any.
+    $savedUi = [];
+    $sv = one("SELECT setting_value FROM v2_settings WHERE setting_key = 'ui_state' LIMIT 1");
+    if ($sv && ! empty($sv['setting_value'])) {
+        $decoded = json_decode((string) $sv['setting_value'], true);
+        if (is_array($decoded)) { $savedUi = $decoded; }
+    }
+
     $state = [
         'userName' => $user['fullname'] ?: $uname,
         'username' => $uname,
@@ -258,6 +284,12 @@ if ($path === 'bootstrap') {
         'refs' => $refList,
         'bots' => [],
     ];
+
+    // Persisted announcement/branding wins over defaults.
+    if (isset($savedUi['announcement'])) { $state['announcement'] = $savedUi['announcement']; }
+    foreach (['brandName', 'brandTagline', 'appearance', 'floatText', 'currency'] as $k) {
+        if (array_key_exists($k, $savedUi)) { $state[$k] = $savedUi[$k]; }
+    }
 
     j([
         'ok' => true,
