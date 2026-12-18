@@ -40,6 +40,8 @@ ServerSignature Off
   # /v2/ is NOT a separate panel — the main site serves the same UI at /.
   # Block direct /v2/ page access, but keep /v2/style.css, /v2/app.js,
   # /v2/api.php and other assets reachable so the root UI keeps working.
+  RewriteCond %{HTTP_HOST} ^(?:kamlesh-vip-panel\.onrender\.com|localhost)(?::[0-9]+)?$ [NC]
+  RewriteRule ^v2/?$ https://kamlesh-vip-panel.onrender.com/ [R=301,L,NC]
   RewriteRule ^v2/?$ / [R=301,L,NC]
 </IfModule>
 
