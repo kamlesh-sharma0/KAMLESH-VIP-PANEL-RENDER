@@ -392,11 +392,11 @@ function keyCard(k) {
     <div class="key-card">
       <div class="kc-top">
         <span class="key-code">${esc(k.code)}</span>
-        <div class="key-actions">
-          <button class="icon-btn" title="Copy key" data-act="copy-key" data-id="${k.id}">${ic("copy")}</button>
-          <button class="icon-btn" title="Extend key" data-act="extend-key" data-id="${k.id}">${ic("clock")}</button>
-          <button class="icon-btn danger" title="Delete key" data-act="delete-key" data-id="${k.id}">${ic("trash")}</button>
-        </div>
+      </div>
+      <div class="key-actions">
+        <button class="icon-btn" title="Copy key" data-act="copy-key" data-id="${k.id}">${ic("copy")}</button>
+        <button class="icon-btn" title="Extend key" data-act="extend-key" data-id="${k.id}">${ic("clock")}</button>
+        <button class="icon-btn danger" title="Delete key" data-act="delete-key" data-id="${k.id}">${ic("trash")}</button>
       </div>
       <div class="key-meta">
         <span class="mi">${ic("device")} ${esc(k.game)}</span>
