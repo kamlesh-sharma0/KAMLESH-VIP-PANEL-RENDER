@@ -175,10 +175,17 @@ if ($path === 'bootstrap') {
     $priceMap = [1 => 20, 6 => 60, 12 => 120, 24 => 150, 72 => 400, 168 => 800, 720 => 1500, 1440 => 2500];
     $planList = [];
     foreach ($priceMap as $d => $price) {
+        $d = (int) $d;
+        if ($d >= 24) {
+            $days = (int) ($d / 24);
+            $title = $days . ($days === 1 ? ' Day' : ' Days');
+        } else {
+            $title = $d . ($d === 1 ? ' Hour' : ' Hours');
+        }
         $planList[] = [
             'id' => 'plan-' . $d,
-            'title' => $d >= 24 ? ($d / 24 . ' Days') : ($d . ' Hours'),
-            'duration' => (int) $d,
+            'title' => $title,
+            'duration' => $d,
             'price' => (int) $price,
             'tag' => $d === 24 ? 'HOT' : '',
         ];
