@@ -185,13 +185,13 @@ function applyServerState(data) {
     state.userPerms = data.user.perms || {};
     state.saldo = (data.user.saldo !== undefined) ? data.user.saldo : state.saldo;
   }
-  // Telegram chat id from old DB -> settings card.
-  const tgInput = $("#tgChatId");
-  if (tgInput && state.telegramChatId) tgInput.value = state.telegramChatId;
-  const tgStatus = $("#tgStatus");
-  if (tgStatus && state.telegramChatId) {
-    tgStatus.textContent = "Linked · " + state.telegramChatId;
-    tgStatus.className = "pill pill-green";
+  // Telegram chat id from old DB -> bot page.
+  const botInput = $("#botChatId");
+  if (botInput && state.telegramChatId) botInput.value = state.telegramChatId;
+  const botStatus = $("#botPageStatus");
+  if (botStatus && state.telegramChatId) {
+    botStatus.textContent = "Linked · " + state.telegramChatId;
+    botStatus.className = "pill pill-green";
   }
   applyBrand();
 }
@@ -292,6 +292,11 @@ function prefixFor(hours) {
 }
 
 /* ------------------------------ appearance ------------------------------ */
+function isDark(hex) {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return false;
+  return (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 < 128;
+}
 function hexToRgb(hex) {
   let h = String(hex || "").replace("#", "").trim();
   if (h.length === 3) h = h.split("").map(c => c + c).join("");
@@ -330,6 +335,12 @@ function applyAppearance() {
   root.style.setProperty("--brand-line-2", tint(a.accent, .74));
   root.style.setProperty("--brand-ink", shade(a.accent, .38));
   root.style.setProperty("--brand-rgb", rgb.join(", "));
+  const bg = a.bg || "#f4f8ff";
+  root.style.setProperty("--panel-bg", bg);
+  root.style.setProperty("--bg", bg);
+  root.style.setProperty("--ink", isDark(bg) ? "#e6edf7" : "#0b1526");
+  root.style.setProperty("--panel-ink", isDark(bg) ? "#e6edf7" : "#102043");
+  root.style.setProperty("--panel-card", isDark(bg) ? "#1b2436" : "#ffffff");
   root.style.fontSize = (SIZE_PX[a.size] || SIZE_PX.normal) + "px";
   root.style.setProperty("--font", FONT_STACKS[a.font] || FONT_STACKS.serif);
   $$(".logo, .preview-logo").forEach(el => { el.textContent = cleanLogo(a.logo); });
@@ -340,6 +351,8 @@ function syncAppearanceControls() {
   if ($("#setLogo")) $("#setLogo").value = cleanLogo(a.logo);
   if ($("#setFont")) $("#setFont").value = a.font || "serif";
   if ($("#accentColor")) $("#accentColor").value = a.accent;
+  if ($("#bgColor")) $("#bgColor").value = a.bg || "#f4f8ff";
+  $$("#bgSwatches .swatch").forEach(b => b.classList.toggle("active", (b.dataset.bg || "").toLowerCase() === (a.bg || "#f4f8ff").toLowerCase()));
   $$("#accentSwatches .swatch").forEach(b => b.classList.toggle("active", (b.dataset.accent || "").toLowerCase() === a.accent.toLowerCase()));
   if ($("#sizeSelect")) $("#sizeSelect").value = a.size || "normal";
 }
@@ -1378,10 +1391,16 @@ document.addEventListener("click", (e) => {
     return;
   }
 
+  const bgSwatch = e.target.closest("#bgSwatches .swatch");
+  if (bgSwatch) {
+    setAppearance({ bg: bgSwatch.dataset.bg });
+    toast("Background colour badal gaya");
+    return;
+  }
   const swatch = e.target.closest("#accentSwatches .swatch");
   if (swatch) {
     setAppearance({ accent: swatch.dataset.accent });
-    toast("Accent colour updated");
+    toast("Accent colour badal gaya");
     return;
   }
 
@@ -1470,6 +1489,7 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "keySearch") { keySearch = e.target.value; renderKeys(); }
   if (e.target.id === "userSearch") { userSearch = e.target.value; renderUsers(); }
   if (e.target.id === "accentColor") setAppearance({ accent: e.target.value });
+  if (e.target.id === "bgColor") setAppearance({ bg: e.target.value });
   if (e.target.id === "setLogo") {
     const raw = e.target.value.slice(0, 4);
     e.target.value = raw;
@@ -1556,7 +1576,14 @@ $("#brandForm").addEventListener("submit", async (e) => {
 $("#appearanceForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const logo = ($("#setLogo").value || "K").trim().slice(0, 4) || "K";
-  state.appearance = { ...appearance(), logo, font: $("#setFont").value || "serif" };
+  state.appearance = {
+    ...appearance(),
+    logo,
+    font: $("#setFont").value || "serif",
+    bg: $("#bgColor").value || appearance().bg || "#f4f8ff",
+    accent: $("#accentColor").value || appearance().accent,
+    size: $("#sizeSelect").value || "normal",
+  };
   save();
   applyBrand();
   syncAppearanceControls();
@@ -1605,26 +1632,6 @@ $("#botPageForm").addEventListener("submit", async (e) => {
 });
 
 // Telegram chat-id linking (old DB table, old bot system).
-$("#telegramForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const chatId = $("#tgChatId").value.trim();
-  if (!/^[0-9]{5,20}$/.test(chatId)) { toast("Valid Chat ID daalo", "err"); return; }
-  const btn = e.target.querySelector('button[type="submit"]');
-  if (btn) btn.disabled = true;
-  try {
-    await api("/telegram/link", { method: "POST", body: { chatId } });
-    state.telegramChatId = chatId;
-    save();
-    const st = $("#tgStatus");
-    if (st) { st.textContent = "Linked · " + chatId; st.className = "pill pill-green"; }
-    toast("Telegram linked — ab bot use kar sakte ho");
-  } catch (err) {
-    toast(err.message, "err");
-  } finally {
-    if (btn) btn.disabled = false;
-  }
-});
-
 // Own username / full name edit (same old DB).
 $("#saveProfileBtn").addEventListener("click", async () => {
   const username = ($("#secUsername").value || "").trim();

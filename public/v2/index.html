@@ -42,7 +42,7 @@
   <symbol id="i-crown" viewBox="0 0 24 24"><path d="M2 7l4 4 6-7 6 7 4-4-2 12H4L2 7Z"/><path d="M4 19h16"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/></symbol>
-  <symbol id="i-telegram" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7 12 9-4-3 9-2-3.5L7 12Z"/><path d="m11 13.5 4-5.5"/></symbol>
+  <symbol id="i-telegram" viewBox="0 0 24 24"><path d="M21.9 4.3 18.8 20c-.23 1.02-.84 1.27-1.7.79l-4.7-3.47-2.27 2.18c-.25.25-.46.46-.94.46l.34-4.8 8.73-7.89c.38-.34-.08-.53-.59-.19L7.05 13.7 2.4 12.26c-1.02-.32-1.04-1.02.21-1.51l18.2-7.0c.85-.31 1.59.2 1.09 1.55Z"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="m5.6 5.6 2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></symbol>
@@ -650,6 +650,20 @@
               </select>
             </label>
             <div class="field span-2">
+              <span>Background colour</span>
+              <div class="swatch-row" id="bgSwatches">
+                <button type="button" class="swatch active" data-bg="#f4f8ff" style="background:#f4f8ff" aria-label="Light blue"></button>
+                <button type="button" class="swatch" data-bg="#ffffff" style="background:#ffffff" aria-label="White"></button>
+                <button type="button" class="swatch" data-bg="#eef2f7" style="background:#eef2f7" aria-label="Light grey"></button>
+                <button type="button" class="swatch" data-bg="#0f172a" style="background:#0f172a" aria-label="Dark navy"></button>
+                <button type="button" class="swatch" data-bg="#111827" style="background:#111827" aria-label="Dark grey"></button>
+                <button type="button" class="swatch" data-bg="#1e1b4b" style="background:#1e1b4b" aria-label="Dark violet"></button>
+                <label class="color-pick" title="Custom background">
+                  <input type="color" id="bgColor" value="#f4f8ff"> Custom
+                </label>
+              </div>
+            </div>
+            <div class="field span-2">
               <span>Accent colour</span>
               <div class="swatch-row" id="accentSwatches">
                 <button type="button" class="swatch active" data-accent="#0b63e5" style="background:#0b63e5" aria-label="Blue"></button>
@@ -752,25 +766,6 @@
         </div>
 
         <div class="grid-2">
-          <section class="card">
-            <div class="card-head">
-              <div class="card-title">
-                <span class="icon-tile sky"><svg class="i"><use href="#i-send"/></svg></span>
-                <div>Telegram Bot</div>
-              </div>
-              <span class="pill pill-blue" id="tgStatus">Not linked</span>
-            </div>
-            <form id="telegramForm" class="stack">
-              <div class="small muted" id="tgHint">Apna Chat ID daalo taaki bot use kar sakein. Chat ID bot ke welcome message me milta hai.</div>
-              <label class="field">
-                <span>Chat ID</span>
-                <input class="input" inputmode="numeric" pattern="[0-9]*" id="tgChatId" placeholder="Chat ID" autocomplete="off">
-              </label>
-              <button class="btn" type="submit"><svg class="i"><use href="#i-link"/></svg> Link Telegram</button>
-              <a class="btn btn-soft" href="https://t.me/SRCWALA1_KEY_bot" target="_blank" rel="noopener"><svg class="i"><use href="#i-send"/></svg> Open Bot</a>
-            </form>
-          </section>
-
           <section class="card">
             <div class="card-head">
               <div class="card-title">

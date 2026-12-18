@@ -1257,4 +1257,6 @@ h1,h2,h3,.btn,.brand-name,.hero-label,.hero-amount,.stat .val,.nav-link,.role-ch
   width: 54px; height: 54px; border-radius: 50%; background: #229ED9; color: #fff;
   display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
 }
-.bot-hero-logo .i { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.bot-hero-logo .i { width: 30px; height: 30px; fill: currentColor; stroke: none; }
+.tg-fab .i { fill: currentColor; stroke: none; }
+.contact-nav .i, .bot-nav .i { fill: currentColor; stroke: none; }
