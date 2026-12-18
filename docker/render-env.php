@@ -51,7 +51,7 @@ $lines = [
     'database.default.DBDebug = false',
     'app.sessionDriver = CodeIgniter\\Session\\Handlers\\DatabaseHandler',
     'app.sessionSavePath = ci_sessions',
-    'cookie.secure = true',
+    'cookie.secure = false',
 ];
 
 file_put_contents('/var/www/html/.env', implode("\n", $lines) . "\n");

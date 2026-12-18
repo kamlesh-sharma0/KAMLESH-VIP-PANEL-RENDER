@@ -18,6 +18,13 @@ if ($conn) {
     }
 }
 
+if ($conn) {
+    $exists = mysqli_query($conn, "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_name='ci_sessions'");
+    if ($exists) {
+        echo "ci_sessions table: " . mysqli_fetch_assoc($exists)['n'] . "\n";
+    }
+}
+
 echo "\nCookies sent by browser:\n";
 foreach ($_COOKIE as $k => $v) {
     echo "  $k = " . substr((string) $v, 0, 30) . (strlen((string) $v) > 30 ? '...' : '') . "\n";
