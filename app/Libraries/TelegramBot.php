@@ -1164,7 +1164,8 @@ class TelegramBot
 
         $builder = $this->db->table('keys_code')
             ->select('user_key, game, duration, expired_date, max_devices, devices, status, registrator, created_at')
-            ->orderBy('id_keys', 'DESC');
+            ->orderBy('id_keys', 'DESC')
+            ->limit(15);
 
         if (! $global) {
             $builder->where('registrator', $user->username);
@@ -1184,40 +1185,33 @@ class TelegramBot
             return;
         }
 
-        // Many users have 100+ keys. Telegram caps a message at ~4096 chars,
-        // so send the list in small batches to avoid a slow/failed send.
-        $chunks = array_chunk($rows, 8);
-        $last   = count($chunks) - 1;
+        // Show only the latest 15 keys in one message, with delete button below.
+        $lines = [
+            '🔑 <b>MY LATEST KEYS</b>' . ($global ? ' <i>(all users)</i>' : ''),
+            '<i>Total: ' . number_format($total) . ' keys</i>',
+            $this->divider,
+        ];
 
-        foreach ($chunks as $i => $chunk) {
-            $lines = [];
-            if ($i === 0) {
-                $lines[] = '🔑 <b>MY KEYS</b>' . ($global ? ' <i>(all users)</i>' : '');
-                $lines[] = '<i>Total: ' . number_format($total) . ' keys</i>';
-                $lines[] = $this->divider;
-            }
+        foreach ($rows as $row) {
+            $used   = $row->devices ? count(array_filter(explode(',', (string) $row->devices))) : 0;
+            $max    = (int) $row->max_devices;
+            $expiry = empty($row->expired_date) ? 'not started' : $this->dateLabel($row->expired_date);
+            $status = (int) $row->status === 1 ? '🟢' : '🔴';
+            $who    = $global ? ' • ' . $this->h($row->registrator) : '';
 
-            foreach ($chunk as $row) {
-                $used   = $row->devices ? count(array_filter(explode(',', (string) $row->devices))) : 0;
-                $max    = (int) $row->max_devices;
-                $expiry = empty($row->expired_date) ? 'not started' : $this->dateLabel($row->expired_date);
-                $status = (int) $row->status === 1 ? '🟢' : '🔴';
-                $who    = $global ? ' • ' . $this->h($row->registrator) : '';
-
-                $lines[] = $status . ' <code>' . $this->h($row->user_key) . '</code>';
-                $lines[] = '   ' . $this->durationLabel((int) $row->duration)
-                    . ' • ' . $used . '/' . $max . ' 📱'
-                    . ' • ' . $expiry . $who;
-            }
-
-            // Delete button only on the final message of the list.
-            $extra = $i === $last
-                ? ['reply_markup' => ['inline_keyboard' => [
-                    [['text' => '🗑️ Key Delete', 'callback_data' => 'deletekey']],
-                ]]]
-                : [];
-            $this->reply(implode("\n", $lines), $extra);
+            $lines[] = $status . ' <code>' . $this->h($row->user_key) . '</code>';
+            $lines[] = '   ' . $this->durationLabel((int) $row->duration)
+                . ' • ' . $used . '/' . $max . ' 📱'
+                . ' • ' . $expiry . $who;
         }
+
+        $this->reply(implode("\n", $lines), [
+            'reply_markup' => [
+                'inline_keyboard' => [
+                    [['text' => '🗑️ Key Delete', 'callback_data' => 'deletekey']],
+                ],
+            ],
+        ]);
     }
 
     private function resetKey(array $args): void
