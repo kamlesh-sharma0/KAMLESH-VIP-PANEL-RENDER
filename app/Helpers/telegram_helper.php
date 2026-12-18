@@ -80,6 +80,26 @@ if (! function_exists('telegram_ensure_schema')) {
             }
         }
 
+        if (! $db->tableExists('km_bot_texts')) {
+            if ($isPostgres) {
+                $db->query(
+                    'CREATE TABLE IF NOT EXISTS km_bot_texts (
+                        slot VARCHAR(64) PRIMARY KEY,
+                        html TEXT NOT NULL,
+                        updated_at TIMESTAMP DEFAULT NULL
+                    )'
+                );
+            } else {
+                $db->query(
+                    'CREATE TABLE IF NOT EXISTS km_bot_texts (
+                        slot VARCHAR(64) PRIMARY KEY,
+                        html TEXT NOT NULL,
+                        updated_at DATETIME DEFAULT NULL
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+                );
+            }
+        }
+
         $done = true;
     }
 }
