@@ -1251,6 +1251,21 @@ h1,h2,h3,.btn,.brand-name,.hero-label,.hero-amount,.stat .val,.nav-link,.role-ch
 .contact-nav { text-decoration: none; }
 .saldo-mini .lbl#sideRoleLabel { color: #0b63e5; font-weight: 900; letter-spacing: .12em; }
 
+/* User-selected background colour applies to cards/boxes too */
+.card, .row-item, .key-card, .action-tile, .meta-box, .settings-card,
+.stat-card, .appear-preview, .key-reveal, .saldo-mini, .side-foot, .auth-card {
+  background: var(--panel-card, #fff) !important;
+  color: var(--panel-ink, #102043);
+}
+body.dark-ui .card, body.dark-ui .row-item, body.dark-ui .key-card,
+body.dark-ui .action-tile, body.dark-ui .meta-box, body.dark-ui .settings-card,
+body.dark-ui .stat-card, body.dark-ui .appear-preview, body.dark-ui .key-reveal,
+body.dark-ui .saldo-mini, body.dark-ui .auth-card {
+  background: #1b2436 !important;
+  color: #e6edf7;
+  border-color: #2b3852;
+}
+
 /* Bot page hero */
 .bot-hero { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 14px; background: #eef7ff; }
 .bot-hero-logo {

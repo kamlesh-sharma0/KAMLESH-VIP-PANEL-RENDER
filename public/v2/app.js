@@ -341,6 +341,7 @@ function applyAppearance() {
   root.style.setProperty("--ink", isDark(bg) ? "#e6edf7" : "#0b1526");
   root.style.setProperty("--panel-ink", isDark(bg) ? "#e6edf7" : "#102043");
   root.style.setProperty("--panel-card", isDark(bg) ? "#1b2436" : "#ffffff");
+  document.body.classList.toggle("dark-ui", isDark(bg));
   root.style.fontSize = (SIZE_PX[a.size] || SIZE_PX.normal) + "px";
   root.style.setProperty("--font", FONT_STACKS[a.font] || FONT_STACKS.serif);
   $$(".logo, .preview-logo").forEach(el => { el.textContent = cleanLogo(a.logo); });
@@ -1601,8 +1602,9 @@ $("#settingsForm").addEventListener("submit", (e) => {
 });
 
 // Floating Telegram button + sidebar Bot -> open Settings Telegram card.
-function openTelegramPage() {
-  go("bot");
+function openTelegramPage(e) {
+  if (e) e.preventDefault();
+  try { go("bot"); } catch (err) { console.warn('bot page:', err); }
   setTimeout(() => {
     const input = $("#botChatId");
     if (input) {
