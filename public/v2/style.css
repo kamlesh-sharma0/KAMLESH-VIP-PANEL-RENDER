@@ -1250,3 +1250,11 @@ h1,h2,h3,.btn,.brand-name,.hero-label,.hero-amount,.stat .val,.nav-link,.role-ch
 /* Sidebar Bot + Contact links match the normal nav style */
 .contact-nav { text-decoration: none; }
 .saldo-mini .lbl#sideRoleLabel { color: #0b63e5; font-weight: 900; letter-spacing: .12em; }
+
+/* Bot page hero */
+.bot-hero { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 14px; background: #eef7ff; }
+.bot-hero-logo {
+  width: 54px; height: 54px; border-radius: 50%; background: #229ED9; color: #fff;
+  display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+}
+.bot-hero-logo .i { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; }

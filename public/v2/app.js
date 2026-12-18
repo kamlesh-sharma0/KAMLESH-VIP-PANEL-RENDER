@@ -418,7 +418,7 @@ function keyCard(k) {
       </div>
       <div class="key-actions">
         <button class="icon-btn" title="Copy key" data-act="copy-key" data-id="${k.id}">${ic("copy")}</button>
-        <button class="icon-btn" title="Extend key" data-act="extend-key" data-id="${k.id}">${ic("clock")}</button>
+        <button class="icon-btn" title="Extend key validity (add time)" data-act="extend-key" data-id="${k.id}">${ic("clock")}</button>
         <button class="icon-btn danger" title="Delete key" data-act="delete-key" data-id="${k.id}">${ic("trash")}</button>
       </div>
       <div class="key-meta">
@@ -815,6 +815,12 @@ function go(page, opts = {}) {
   if (page === "bots") renderBots();
   if (page === "notifications") renderNotifications();
   if (page === "settings" || page === "owner") renderBrandInputs();
+  if (page === "bot") {
+    const bi = $("#botChatId");
+    if (bi && state.telegramChatId) bi.value = state.telegramChatId;
+    const st = $("#botPageStatus");
+    if (st && state.telegramChatId) { st.textContent = "Linked · " + state.telegramChatId; st.className = "pill pill-green"; }
+  }
 }
 
 function openSidebar() {
@@ -836,7 +842,7 @@ function showShell(name, opts = {}) {
   applyRole();
   let page = opts.page || "dashboard";
   try { if (!opts.page) page = localStorage.getItem("kamlesh_vip_last_page") || "dashboard"; } catch (e) {}
-  const allowed = ["dashboard","keys","pricing","owner","users","referral","settings","notifications"];
+  const allowed = ["dashboard","keys","pricing","owner","users","referral","settings","notifications","bot"];
   if (!allowed.includes(page)) page = "dashboard";
   // permission guards
   if ((page === "owner" || page === "pricing") && !isOwnerRole()) page = "dashboard";
@@ -1276,7 +1282,7 @@ function handleKeyAction(act, id) {
   if (act === "delete-key") {
     const k = state.keys.find(x => x.id === id);
     if (!k) return;
-    confirmDialog("Delete key?", `${esc(k.code)} will be permanently deleted.`, "Delete", async () => {
+    confirmDialog("Delete key?", `${esc(k.code)} will be permanently deleted.`, "OK", async () => {
       try {
         await api("/keys/delete", { method: "POST", body: { code: k.code } });
         state.keys = state.keys.filter(x => x.id !== id);
@@ -1400,9 +1406,9 @@ document.addEventListener("click", (e) => {
   const keyBtn = e.target.closest("[data-act]");
   if (keyBtn) {
     const act = keyBtn.dataset.act;
-    const id = Number(keyBtn.dataset.id);
-    if (["copy-key", "extend-key", "delete-key"].includes(act)) handleKeyAction(act, id);
-    else if (["ban-user", "make-owner", "edit-user"].includes(act)) handleUserAction(act, id);
+    const rawId = keyBtn.dataset.id;
+    if (["copy-key", "extend-key", "delete-key"].includes(act)) handleKeyAction(act, rawId);
+    else if (["ban-user", "make-owner", "edit-user"].includes(act)) handleUserAction(act, Number(rawId));
     else if (["toggle-bot", "delete-bot", "edit-bot"].includes(act)) handleBotAction(act, id);
     else if (act === "copy-ref") {
       const r = state.refs.find(x => x.id === id);
@@ -1564,16 +1570,34 @@ $("#settingsForm").addEventListener("submit", (e) => {
 
 // Floating Telegram button + sidebar Bot -> open Settings Telegram card.
 function openTelegramPage() {
-  go("settings");
+  go("bot");
   setTimeout(() => {
-    const card = $("#tgChatId")?.closest(".card");
-    if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
-    const input = $("#tgChatId");
-    if (input) input.focus();
+    const input = $("#botChatId");
+    if (input) {
+      if (state.telegramChatId) input.value = state.telegramChatId;
+      input.focus();
+    }
   }, 120);
 }
 $("#tgFab").addEventListener("click", openTelegramPage);
 $("#botNavBtn").addEventListener("click", openTelegramPage);
+
+// Bot page chat-id link (same old DB table).
+$("#botPageForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const chatId = ($("#botChatId").value || "").trim();
+  if (!/^[0-9]{5,20}$/.test(chatId)) { toast("Valid Chat ID daalo", "err"); return; }
+  try {
+    await api("/telegram/link", { method: "POST", body: { chatId } });
+    state.telegramChatId = chatId;
+    save();
+    const st = $("#botPageStatus");
+    if (st) { st.textContent = "Linked · " + chatId; st.className = "pill pill-green"; }
+    toast("Telegram linked — ab bot use kar sakte ho");
+  } catch (err) {
+    toast(err.message || "Link failed", "err");
+  }
+});
 
 // Telegram chat-id linking (old DB table, old bot system).
 $("#telegramForm").addEventListener("submit", async (e) => {
