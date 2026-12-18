@@ -26,7 +26,7 @@ $pass = $parts['pass'] ?? '';
 parse_str($parts['query'] ?? '', $query);
 $sslmode = $query['sslmode'] ?? 'require';
 
-$ciEnv = getenv('CI_ENVIRONMENT') ?: 'production';
+$ciEnv = getenv('CI_ENVIRONMENT') ?: 'development';
 
 $baseUrl = getenv('RENDER_EXTERNAL_URL') ?: ('http://localhost:' . (getenv('PORT') ?: '10000'));
 $baseUrl = rtrim($baseUrl, '/') . '/';
@@ -48,10 +48,11 @@ $lines = [
     "database.default.password = '{$passEnv}'",
     'database.default.charset = utf8',
     'database.default.sslmode = require',
-    'database.default.DBDebug = false',
-    'app.sessionDriver = CodeIgniter\\Session\\Handlers\\DatabaseHandler',
-    'app.sessionSavePath = ci_sessions',
+    'database.default.DBDebug = true',
+    'app.sessionDriver = CodeIgniter\\Session\\Handlers\\FileHandler',
+    'app.sessionSavePath = /var/www/html/writable/session',
     'cookie.secure = false',
+    'app.csrfProtection = false',
 ];
 
 file_put_contents('/var/www/html/.env', implode("\n", $lines) . "\n");
