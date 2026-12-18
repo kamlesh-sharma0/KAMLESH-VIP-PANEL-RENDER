@@ -19,15 +19,9 @@ class User extends BaseController
 
     public function __construct()
     {
-        try {
-            $this->userid = session()->userid;
-            $this->model = new UserModel();
-            $this->user = $this->userid ? $this->model->getUser($this->userid) : null;
-        } catch (\Throwable $e) {
-            $GLOBALS['km_user_ctor_error'] = get_class($e) . ': ' . $e->getMessage()
-                . ' @ ' . $e->getFile() . ':' . $e->getLine();
-            $this->user = null;
-        }
+        $this->userid = session()->userid;
+        $this->model = new UserModel();
+        $this->user = $this->userid ? $this->model->getUser($this->userid) : null;
 
         // A stale session (e.g. the account was deleted) must never reach a
         // view that dereferences $user — clear it and send the user to login.
@@ -35,12 +29,6 @@ class User extends BaseController
             session()->destroy();
 
             if (! is_cli() && ! request()->is('ajax')) {
-                $err = $GLOBALS['km_user_ctor_error'] ?? '';
-                if ($err !== '') {
-                    header('Content-Type: text/html');
-                    echo '<h2>DEBUG CTOR ERROR</h2><pre>' . htmlspecialchars($err, ENT_QUOTES, 'UTF-8') . '</pre>';
-                    exit;
-                }
                 redirect()->to(base_url('login'))->send();
                 exit;
             }
@@ -65,25 +53,14 @@ class User extends BaseController
 
     public function index()
     {
-        try {
-            $historyModel = new HistoryModel();
-            $data = [
-                'title' => 'Dashboard',
-                'user' => $this->user,
-                'time' => $this->time,
-                'history' => $historyModel->getAll(),
-            ];
-            return view('User/dashboard', $data);
-        } catch (\Throwable $e) {
-            return response()->setStatusCode(500)->setBody(
-                '<h2>DEBUG ERROR</h2><pre>' . htmlspecialchars(
-                    get_class($e) . ': ' . $e->getMessage() . "\n"
-                    . 'FILE: ' . $e->getFile() . ':' . $e->getLine() . "\n"
-                    . $e->getTraceAsString(),
-                    ENT_QUOTES, 'UTF-8'
-                ) . '</pre>'
-            );
-        }
+        $historyModel = new HistoryModel();
+        $data = [
+            'title' => 'Dashboard',
+            'user' => $this->user,
+            'time' => $this->time,
+            'history' => $historyModel->getAll(),
+        ];
+        return view('User/dashboard', $data);
     }
     
      public function ref_index()
