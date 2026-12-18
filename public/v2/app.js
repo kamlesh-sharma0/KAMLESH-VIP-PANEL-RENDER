@@ -888,12 +888,17 @@ function extendModal(id) {
       <button class="btn btn-ghost" data-close>Cancel</button>
       <button class="btn" id="doExtend">${ic("check")} Extend Key</button>
     </div>`);
-  $("#doExtend").addEventListener("click", () => {
+  $("#doExtend").addEventListener("click", async () => {
     const hours = Math.max(1, parseInt($("#extHours").value || "24", 10));
-    k.status = "active";
-    closeModal();
-    save(); renderAll();
-    toast(`Key extended by ${hours}h`);
+    try {
+      await api("/keys/extend", { method: "POST", body: { code: k.code, hours } });
+      k.status = "active";
+      closeModal();
+      save(); renderAll();
+      toast(`Key extended by ${hours}h`);
+    } catch (err) {
+      toast(err.message || "Extend failed", "err");
+    }
   });
 }
 
@@ -1118,9 +1123,14 @@ function handleKeyAction(act, id) {
   if (act === "delete-key") {
     const k = state.keys.find(x => x.id === id);
     if (!k) return;
-    confirmDialog("Delete key?", `${esc(k.code)} will be permanently deleted.`, "Delete", () => {
-      state.keys = state.keys.filter(x => x.id !== id);
-      save(); renderAll(); toast("Key deleted");
+    confirmDialog("Delete key?", `${esc(k.code)} will be permanently deleted.`, "Delete", async () => {
+      try {
+        await api("/keys/delete", { method: "POST", body: { code: k.code } });
+        state.keys = state.keys.filter(x => x.id !== id);
+        save(); renderAll(); toast("Key deleted from panel & DB");
+      } catch (err) {
+        toast(err.message || "Delete failed", "err");
+      }
     });
   }
 }

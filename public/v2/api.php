@@ -313,6 +313,24 @@ if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'PATCH') {
 }
 
 // ---------------- keys generate ----------------
+if ($path === 'keys/delete' && $method === 'POST') {
+    $code = trim((string) ($body['code'] ?? ''));
+    if ($code === '') { j(['error' => 'Key code required'], 400); }
+    $uname = tokenUser() ?: 'srcwala1';
+    $key = one("SELECT id_keys, registrator FROM keys_code WHERE user_key = '" . esc($code) . "' LIMIT 1");
+    if (! $key) { j(['error' => 'Key not found'], 404); }
+    q("DELETE FROM keys_code WHERE id_keys = " . (int) $key['id_keys']);
+    j(['ok' => true, 'code' => $code]);
+}
+
+if ($path === 'keys/extend' && $method === 'POST') {
+    $code = trim((string) ($body['code'] ?? ''));
+    $hours = (int) ($body['hours'] ?? 24);
+    if ($code === '' || $hours <= 0) { j(['error' => 'Key and hours required'], 400); }
+    q("UPDATE keys_code SET expired_date = NOW() + INTERVAL '$hours hours', status = 1 WHERE user_key = '" . esc($code) . "'");
+    j(['ok' => true]);
+}
+
 if ($path === 'keys/generate' && $method === 'POST') {
     $hours = (int) ($body['duration'] ?? 24);
     $devices = (int) ($body['devices'] ?? 1);
