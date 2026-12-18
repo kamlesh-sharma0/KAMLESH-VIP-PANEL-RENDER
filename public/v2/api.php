@@ -196,7 +196,7 @@ if ($path === 'bootstrap') {
         ];
     }
 
-    $users = rows("SELECT id_users, username, fullname, email, level, saldo, status, expiration_date FROM users ORDER BY id_users");
+    $users = rows("SELECT id_users, username, fullname, email, uplink, level, saldo, status, expiration_date FROM users ORDER BY id_users");
     $userList = [];
     foreach ($users as $u) {
         $saldo = (int) $u['saldo'];
@@ -207,6 +207,8 @@ if ($path === 'bootstrap') {
             'name' => $u['fullname'] ?: $u['username'],
             'fullname' => $u['fullname'] ?: $u['username'],
             'email' => $u['email'],
+            'uplink' => $u['uplink'] ?? '',
+            'expiration_date' => $u['expiration_date'] ?? '',
             'role' => (int) $u['level'] === 1 ? 'Owner' : ((int) $u['level'] === 2 ? 'Admin' : 'Reseller'),
             'level' => (int) $u['level'],
             'keys' => $kc ? (int) $kc['n'] : 0,
@@ -347,7 +349,10 @@ if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'PATCH') {
         $fields[] = 'level = ' . $lvl;
     }
     if (isset($body['name'])) { $fields[] = "fullname = '" . esc($body['name']) . "'"; }
+    if (isset($body['username'])) { $fields[] = "username = '" . esc($body['username']) . "'"; }
     if (isset($body['email'])) { $fields[] = "email = '" . esc($body['email']) . "'"; }
+    if (isset($body['uplink'])) { $fields[] = "uplink = '" . esc($body['uplink']) . "'"; }
+    if (isset($body['expiration_date'])) { $fields[] = "expiration_date = '" . esc($body['expiration_date']) . "'"; }
     if (isset($body['saldo'])) {
         $sv = trim((string) $body['saldo']);
         if (is_numeric($sv)) { $fields[] = 'saldo = ' . (int) $sv; }

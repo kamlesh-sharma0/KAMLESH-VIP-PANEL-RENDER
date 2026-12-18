@@ -957,46 +957,57 @@ function editUserModal(userId) {
   const u = state.users.find(x => x.id === userId);
   if (!u) return;
   const saldoVal = String(u.saldo).replace(/[^0-9]/g, "");
+  // Same full form as the original "Edit User Account" screen.
   openModal(`
-    ${modalHead("Edit User", "edit", "blue")}
+    ${modalHead("Edit User Account", "users", "blue")}
     <div class="modal-body">
-      <div class="modal-note">@${esc(u.username)} · ${esc(u.role)}</div>
+      <div class="modal-note">User: ${esc(u.name || u.username)}</div>
       <div class="form-grid" style="margin-top:12px">
-        <label class="field"><span>Name</span><input class="input" id="euName" value="${esc(u.name)}"></label>
-        <label class="field"><span>Email</span><input class="input" id="euEmail" value="${esc(u.email || "")}"></label>
-        <label class="field"><span>Balance</span><input class="input" id="euSaldo" inputmode="numeric" value="${esc(saldoVal)}"></label>
-        <label class="field"><span>Role</span><select class="input" id="euRole">
-          <option value="Owner" ${u.role === "Owner" ? "selected" : ""}>Owner</option>
+        <label class="field"><span>Username</span><input class="input" id="euUsername" value="${esc(u.username)}"></label>
+        <label class="field"><span>Full Name</span><input class="input" id="euName" value="${esc(u.name)}"></label>
+        <label class="field"><span>User Role</span><select class="input" id="euRole">
+          <option value="">&mdash; Select Role &mdash;</option>
           <option value="Admin" ${u.role === "Admin" ? "selected" : ""}>Admin</option>
           <option value="Reseller" ${u.role === "Reseller" ? "selected" : ""}>Reseller</option>
+          <option value="Owner" ${u.role === "Owner" ? "selected" : ""}>Owner</option>
         </select></label>
-        <label class="field"><span>New password (blank = keep)</span><input class="input" id="euPass" type="password" autocomplete="new-password"></label>
-        <label class="field"><span>Status</span><select class="input" id="euStatus">
+        <label class="field"><span>Account Status</span><select class="input" id="euStatus">
+          <option value="">&mdash; Select Status &mdash;</option>
+          <option value="banned" ${u.status === "Banned" ? "selected" : ""}>Banned/Block</option>
           <option value="active" ${u.status === "Active" ? "selected" : ""}>Active</option>
-          <option value="banned" ${u.status === "Banned" ? "selected" : ""}>Banned</option>
+          <option value="expired" ${u.status === "Expired" ? "selected" : ""}>Expired</option>
         </select></label>
+        <label class="field"><span>Saldo Balance</span><input class="input" type="number" id="euSaldo" value="${esc(saldoVal)}"></label>
+        <label class="field"><span>Uplink</span><input class="input" id="euUplink" value="${esc(u.uplink || "")}"></label>
+        <label class="field"><span>Expiration</span><input class="input" id="euExpiration" value="${esc(u.expiration_date || "")}"></label>
+        <label class="field"><span>Email</span><input class="input" id="euEmail" value="${esc(u.email || "")}"></label>
       </div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" data-close>Cancel</button>
-      <button class="btn" id="doEditUser">${ic("check")} Save Changes</button>
+      <button class="btn" id="doEditUser">Update Account Information</button>
     </div>`);
   $("#doEditUser").addEventListener("click", async () => {
     try {
+      const role = $("#euRole").value;
+      const status = $("#euStatus").value;
+      if (!role) { toast("Select a role", "err"); return; }
+      if (!status) { toast("Select account status", "err"); return; }
       const body = {
+        username: $("#euUsername").value.trim(),
         name: $("#euName").value.trim(),
-        email: $("#euEmail").value.trim(),
+        role,
+        status,
         saldo: $("#euSaldo").value.trim(),
-        role: $("#euRole").value,
-        status: $("#euStatus").value,
+        uplink: $("#euUplink").value.trim(),
+        expiration_date: $("#euExpiration").value.trim(),
+        email: $("#euEmail").value.trim(),
       };
-      const pass = $("#euPass").value;
-      if (pass) body.password = pass;
       const data = await api(`/users/${userId}`, { method: "PATCH", body });
       Object.assign(u, data.user);
       closeModal();
       renderUsers();
-      toast(`${u.name} updated`);
+      toast(`Successfully updated ${u.name}.`);
     } catch (err) {
       toast(err.message || "Update failed", "err");
     }
