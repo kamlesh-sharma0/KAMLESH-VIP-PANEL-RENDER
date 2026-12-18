@@ -21,7 +21,19 @@ class User extends BaseController
     {
         $this->userid = session()->userid;
         $this->model = new UserModel();
-        $this->user = $this->model->getUser($this->userid);
+        $this->user = $this->userid ? $this->model->getUser($this->userid) : null;
+
+        // A stale session (e.g. the account was deleted) must never reach a
+        // view that dereferences $user — clear it and send the user to login.
+        if (! $this->user) {
+            session()->destroy();
+
+            if (! is_cli() && ! request()->is('ajax')) {
+                redirect()->to(base_url('login'))->send();
+                exit;
+            }
+        }
+
         $this->time = new \CodeIgniter\I18n\Time;
         
         $this->accExpire = [
