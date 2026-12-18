@@ -19,9 +19,15 @@ class User extends BaseController
 
     public function __construct()
     {
-        $this->userid = session()->userid;
-        $this->model = new UserModel();
-        $this->user = $this->userid ? $this->model->getUser($this->userid) : null;
+        try {
+            $this->userid = session()->userid;
+            $this->model = new UserModel();
+            $this->user = $this->userid ? $this->model->getUser($this->userid) : null;
+        } catch (\Throwable $e) {
+            $GLOBALS['km_user_ctor_error'] = get_class($e) . ': ' . $e->getMessage()
+                . ' @ ' . $e->getFile() . ':' . $e->getLine();
+            $this->user = null;
+        }
 
         // A stale session (e.g. the account was deleted) must never reach a
         // view that dereferences $user — clear it and send the user to login.
@@ -29,6 +35,12 @@ class User extends BaseController
             session()->destroy();
 
             if (! is_cli() && ! request()->is('ajax')) {
+                $err = $GLOBALS['km_user_ctor_error'] ?? '';
+                if ($err !== '') {
+                    header('Content-Type: text/html');
+                    echo '<h2>DEBUG CTOR ERROR</h2><pre>' . htmlspecialchars($err, ENT_QUOTES, 'UTF-8') . '</pre>';
+                    exit;
+                }
                 redirect()->to(base_url('login'))->send();
                 exit;
             }
