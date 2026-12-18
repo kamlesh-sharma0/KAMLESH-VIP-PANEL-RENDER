@@ -53,6 +53,21 @@ function oldHash(string $password): string
 {
     return md5('XquxmymXDtWRA66D' . $password);
 }
+function tokenUser(): ?string
+{
+    $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    if (preg_match('/Bearer\s+v2-([A-Za-z0-9]+)/', $auth, $m)) {
+        $decoded = base64_decode($m[1], true);
+        if ($decoded !== false && preg_match('/^[A-Za-z0-9_-]{1,30}$/', $decoded)) {
+            return $decoded;
+        }
+    }
+    return null;
+}
+function tok(string $username): string
+{
+    return 'v2-' . rtrim(strtr(base64_encode($username), '+/', '-_'), '=');
+}
 
 if (! $conn) { j(['error' => 'DB unavailable'], 500); }
 
@@ -68,7 +83,7 @@ if ($path === 'auth/login' && $method === 'POST') {
     if (empty($u['expiration_date']) || strtotime((string) $u['expiration_date']) <= time()) {
         j(['error' => 'Account expired'], 403);
     }
-    j(['ok' => true, 'token' => 'v2-' . bin2hex(random_bytes(12)), 'user' => [
+    j(['ok' => true, 'token' => tok($u['username']), 'user' => [
         'id' => $u['id_users'], 'username' => $u['username'],
         'fullname' => $u['fullname'] ?: $u['username'],
         'role' => (int) $u['level'] === 1 ? 'owner' : ((int) $u['level'] === 2 ? 'admin' : 'reseller'),
@@ -105,7 +120,7 @@ if ($path === 'auth/register' && $method === 'POST') {
     $ok = q("INSERT INTO users (username, fullname, email, level, password, saldo, status, expiration_date)
              VALUES ('" . esc($username) . "', '" . esc($username) . "', '" . esc($email) . "', $level, '" . esc($hash) . "', $saldo, 1, '" . esc($expiry) . "')");
     if (! $ok) { j(['error' => 'Registration failed'], 500); }
-    j(['ok' => true, 'token' => 'v2-' . bin2hex(random_bytes(12))]);
+    j(['ok' => true, 'token' => tok($username)]);
 }
 
 if ($path === 'auth/logout') { j(['ok' => true]); }
@@ -121,11 +136,16 @@ if ($path === 'auth/password' && $method === 'POST') {
 if ($path === 'bootstrap') {
     if ($method === 'PUT') { j(['ok' => true]); }
 
-    $user = one("SELECT * FROM users WHERE username = 'srcwala1' LIMIT 1");
-    $isOwner = true;
+    $uname = tokenUser() ?: 'srcwala1';
+    $user = one("SELECT * FROM users WHERE username = '" . esc($uname) . "' LIMIT 1");
+    if (! $user) { $user = one("SELECT * FROM users WHERE username = 'srcwala1' LIMIT 1"); }
+    $level = (int) ($user['level'] ?? 3);
+    $role = $level === 1 ? 'owner' : ($level === 2 ? 'admin' : 'reseller');
+    $isOwner = ($role === 'owner');
+    $uname = $user['username'];
 
     $keys = rows("SELECT user_key, duration, max_devices, devices, status, expired_date, registrator
-                  FROM keys_code WHERE registrator = 'srcwala1' ORDER BY id_keys DESC LIMIT 500");
+                  FROM keys_code WHERE registrator = '" . esc($uname) . "' ORDER BY id_keys DESC LIMIT 500");
     $keyList = [];
     foreach ($keys as $k) {
         $used = $k['devices'] ? count(array_filter(explode(',', (string) $k['devices']))) : 0;
@@ -159,6 +179,10 @@ if ($path === 'bootstrap') {
     $refs = rows("SELECT id_reff, \"Referral\", set_saldo, level, unlimited, used_count, used_by, acc_expiration FROM referral_code ORDER BY id_reff");
     $refList = [];
     foreach ($refs as $r) {
+        $days = 0;
+        if (! empty($r['acc_expiration'])) {
+            $days = max(0, (int) floor((strtotime($r['acc_expiration']) - time()) / 86400));
+        }
         $refList[] = [
             'id' => (int) $r['id_reff'],
             'code' => $r['Referral'],
@@ -168,6 +192,8 @@ if ($path === 'bootstrap') {
             'used' => (int) $r['used_count'],
             'usedBy' => $r['used_by'],
             'expiry' => $r['acc_expiration'],
+            'days' => $r['acc_expiration'] ? $days . 'd' : '∞',
+            'created' => $r['acc_expiration'] ? date('d M Y', strtotime($r['acc_expiration'])) : 'lifetime',
         ];
     }
 
@@ -191,13 +217,13 @@ if ($path === 'bootstrap') {
         ];
     }
 
-    // Telegram link (old table) for the owner.
-    $tg = one("SELECT telegram_id FROM telegram_links WHERE id_users = 4 LIMIT 1");
+    // Telegram link (old table) for this user.
+    $tg = one("SELECT telegram_id FROM telegram_links WHERE id_users = " . (int) $user['id_users'] . " LIMIT 1");
 
     $state = [
-        'userName' => $user['fullname'] ?: 'Kamlesh',
-        'username' => $user['username'],
-        'role' => 'owner',
+        'userName' => $user['fullname'] ?: $uname,
+        'username' => $uname,
+        'role' => $role,
         'saldo' => (int) $user['saldo'],
         'telegramChatId' => $tg['telegram_id'] ?? '',
         'bannerHidden' => false,
@@ -216,10 +242,10 @@ if ($path === 'bootstrap') {
         'ok' => true,
         'state' => $state,
         'user' => [
-            'username' => $user['username'],
-            'fullname' => $user['fullname'] ?: $user['username'],
-            'role' => 'owner',
-            'perms' => ['owner' => true],
+            'username' => $uname,
+            'fullname' => $user['fullname'] ?: $uname,
+            'role' => $role,
+            'perms' => [$role => true],
             'saldo' => (int) $user['saldo'],
         ],
     ]);

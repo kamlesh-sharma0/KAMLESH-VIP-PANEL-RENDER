@@ -681,18 +681,21 @@ function renderNotifications() {
 }
 
 function renderAll() {
-  applyBrand();
-  renderStats();
-  renderRecent();
-  renderKeys();
-  renderPricing();
-  renderUsers();
-  renderRefs();
-  renderBots();
-  renderDurationSelect();
-  renderBrandInputs();
-  renderSecurity();
-  renderNotifications();
+  // A missing optional element (e.g. removed Bot Board) must never break
+  // the shell — otherwise refresh would drop straight back to login.
+  const safe = (fn) => { try { fn(); } catch (e) { console.warn('render skipped:', e.message); } };
+  safe(applyBrand);
+  safe(renderStats);
+  safe(renderRecent);
+  safe(renderKeys);
+  safe(renderPricing);
+  safe(renderUsers);
+  safe(renderRefs);
+  safe(renderBots);
+  safe(renderDurationSelect);
+  safe(renderBrandInputs);
+  safe(renderSecurity);
+  safe(renderNotifications);
 }
 
 function updatePrice() {
@@ -1382,6 +1385,15 @@ $("#settingsForm").addEventListener("submit", (e) => {
   toast("Settings saved successfully");
 });
 
+// Floating Telegram button -> open Settings and focus the chat-id field.
+$("#tgFab").addEventListener("click", () => {
+  go("settings");
+  setTimeout(() => {
+    const input = $("#tgChatId");
+    if (input) { input.focus(); input.scrollIntoView({ behavior: "smooth", block: "center" }); }
+  }, 120);
+});
+
 // Telegram chat-id linking (old DB table, old bot system).
 $("#telegramForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1477,11 +1489,13 @@ function savePricing() {
 
   if (authToken) {
     api("/bootstrap")
-      .then(data => { applyServerState(data); showShell(); })
+      .then(data => {
+        applyServerState(data);
+        showShell();
+      })
       .catch(() => {
-        authToken = "";
-        try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* private mode */ }
-        showAuth();
+        // Network hiccup must not log the user out on refresh.
+        try { showShell(); } catch (e) { showAuth(); }
       });
   } else {
     showAuth();

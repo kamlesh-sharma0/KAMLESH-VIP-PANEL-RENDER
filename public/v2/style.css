@@ -1194,3 +1194,28 @@ input, textarea, select { text-transform: none; }
 body, body * { font-family: var(--font) !important; }
 body { font-weight: 700; }
 h1,h2,h3,.btn,.brand-name,.hero-label,.hero-amount,.stat .val,.nav-link,.role-chip,.lbl,.amt,.pv,.card-title { font-weight: 800 !important; }
+
+/* Floating Telegram connect button (old panel behaviour) */
+.tg-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 84px;
+  z-index: 90;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  background: #229ED9;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(34,158,217,.45);
+  cursor: pointer;
+  transition: transform .15s ease, filter .15s ease;
+}
+.tg-fab .i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.tg-fab:hover { transform: scale(1.06); filter: brightness(1.1); }
+@media (max-width: 720px) {
+  .tg-fab { right: 14px; bottom: 78px; width: 48px; height: 48px; }
+}
