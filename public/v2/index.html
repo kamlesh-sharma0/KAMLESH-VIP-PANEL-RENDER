@@ -292,7 +292,8 @@
             <p class="sub"></p>
           </div>
           <div class="head-actions">
-            <button class="btn btn-soft btn-sm" id="exportCsvBtn"><svg class="i"><use href="#i-download"/></svg> Export CSV</button>
+            <button class="btn btn-soft btn-sm" data-action="purge-unused"><svg class="i"><use href="#i-refresh"/></svg> Unused hatayein</button>
+            <button class="btn btn-soft btn-sm" data-action="purge-expired"><svg class="i"><use href="#i-trash"/></svg> Expired hatayein</button>
             <button class="btn btn-sm" data-goto-generate><svg class="i"><use href="#i-plus"/></svg> Generate</button>
           </div>
         </div>
@@ -369,10 +370,6 @@
             <button class="action-tile" data-action="broadcast">
               <span class="icon-tile"><svg class="i"><use href="#i-mega"/></svg></span>
               <span>Sabko Broadcast karein<small>Sab users ko notice bhejein</small></span>
-            </button>
-            <button class="action-tile" data-action="export">
-              <span class="icon-tile"><svg class="i"><use href="#i-download"/></svg></span>
-              <span>Saari keys export karein<small>CSV file download karein</small></span>
             </button>
           </div>
         </section>

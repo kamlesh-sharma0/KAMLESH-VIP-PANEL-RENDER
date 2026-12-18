@@ -376,30 +376,39 @@ if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'PATCH') {
 }
 
 // ---------------- keys generate ----------------
-// Owner Hub bulk actions (all hit the old DB).
+// Bulk actions (old DB). Owner/admin affect everyone; others only their own keys.
 if ($path === 'owner/action' && $method === 'POST') {
     $act = (string) ($body['action'] ?? '');
+    $u = tokenUser() ?: 'srcwala1';
+    $row = one("SELECT level FROM users WHERE username = '" . esc($u) . "' LIMIT 1");
+    $isBoss = $row && (int) $row['level'] <= 2; // 1 owner, 2 admin
+    $scope = $isBoss ? '' : " AND registrator = '" . esc($u) . "'";
     $done = 0;
+
+    // These two are allowed for every user (scoped to their own keys).
     if ($act === 'purge-expired') {
-        $r = q("DELETE FROM keys_code WHERE expired_date IS NOT NULL AND expired_date < NOW()");
+        $r = q("DELETE FROM keys_code WHERE expired_date IS NOT NULL AND expired_date < NOW()" . $scope);
         $done = $r ? mysqli_affected_rows($conn) : 0;
     } elseif ($act === 'purge-unused') {
-        $r = q("DELETE FROM keys_code WHERE (devices IS NULL OR devices = '') AND (expired_date IS NULL OR expired_date >= NOW())");
+        $r = q("DELETE FROM keys_code WHERE (devices IS NULL OR devices = '') AND (expired_date IS NULL OR expired_date >= NOW())" . $scope);
         $done = $r ? mysqli_affected_rows($conn) : 0;
     } elseif ($act === 'reset-devices') {
-        $r = q("UPDATE keys_code SET devices = NULL");
+        if (! $isBoss) { j(['error' => 'Sirf owner/admin'], 403); }
+        $r = q("UPDATE keys_code SET devices = NULL WHERE 1=1" . $scope);
         $done = $r ? mysqli_affected_rows($conn) : 0;
     } elseif ($act === 'batch-extend') {
+        if (! $isBoss) { j(['error' => 'Sirf owner/admin'], 403); }
         $hours = max(1, (int) ($body['hours'] ?? 24));
-        $r = q("UPDATE keys_code SET expired_date = CASE WHEN expired_date IS NULL OR expired_date < NOW() THEN NOW() + INTERVAL '$hours hours' ELSE expired_date + INTERVAL '$hours hours' END, status = 1");
+        $r = q("UPDATE keys_code SET expired_date = CASE WHEN expired_date IS NULL OR expired_date < NOW() THEN NOW() + INTERVAL '$hours hours' ELSE expired_date + INTERVAL '$hours hours' END, status = 1 WHERE 1=1" . $scope);
         $done = $r ? mysqli_affected_rows($conn) : 0;
     } elseif ($act === 'delete-all-keys') {
-        $r = q("DELETE FROM keys_code");
+        if (! $isBoss) { j(['error' => 'Sirf owner/admin'], 403); }
+        $r = q("DELETE FROM keys_code WHERE 1=1" . $scope);
         $done = $r ? mysqli_affected_rows($conn) : 0;
     } else {
         j(['error' => 'Unknown action'], 400);
     }
-    j(['ok' => true, 'action' => $act, 'affected' => $done]);
+    j(['ok' => true, 'action' => $act, 'affected' => $done, 'scope' => $isBoss ? 'all' : 'own']);
 }
 
 if ($path === 'keys/delete' && $method === 'POST') {
