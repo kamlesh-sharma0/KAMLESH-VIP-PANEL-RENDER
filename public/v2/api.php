@@ -180,9 +180,11 @@ if ($path === 'bootstrap') {
         } else {
             $st = 'unused';
         }
-        $created = ! empty($k['created_at'])
-            ? date('d M y', strtotime((string) $k['created_at']))
-            : (! empty($k['expired_date']) ? date('d M y', strtotime((string) $k['expired_date'])) : 'Just now');
+        // Fresh/unused key: no date. Once the timer has started (device
+        // connected / 24h passed), show the real date.
+        $created = (! empty($k['expired_date']) && $used > 0)
+            ? date('d M y', strtotime((string) $k['expired_date']))
+            : 'Not Started';
         $keyList[] = [
             'id' => $k['user_key'],
             'code' => $k['user_key'],

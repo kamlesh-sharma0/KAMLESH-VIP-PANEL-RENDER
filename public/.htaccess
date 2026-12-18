@@ -13,7 +13,38 @@ ServerSignature Off
   Header set X-Content-Type-Options "nosniff"
   Header set X-Frame-Options "SAMEORIGIN"
   Header set Referrer-Policy "no-referrer-when-downgrade"
+  Header set X-XSS-Protection "1; mode=block"
+  Header set Permissions-Policy "geolocation=(), camera=(), microphone=()"
+  Header merge Cache-Control "no-transform"
 </IfModule>
+
+# ---- DDoS / abuse resilience (works with Render+Cloudflare edge) ----
+# Reject absurdly large requests before PHP ever sees them.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{CONTENT_LENGTH} ^([0-9]{7,}) [NC]
+  RewriteRule ^ - [F,L]
+
+  # Block empty/malicious user agents and known scanner/flood signatures.
+  RewriteCond %{HTTP_USER_AGENT} ^$ [NC,OR]
+  RewriteCond %{HTTP_USER_AGENT} (?:sqlmap|nikto|acunetix|nessus|masscan|nmap|dirbuster|havij|libwww|wget|curl/.*(?:scan|attack)|python-requests|Go-http-client) [NC]
+  RewriteRule ^ - [F,L]
+
+  # Block request-smuggling / flood header tricks.
+  RewriteCond %{HTTP:Transfer-Encoding} chunked [NC]
+  RewriteRule ^ - [F,L]
+
+  RewriteCond %{REQUEST_METHOD} !^(GET|POST|HEAD|OPTIONS)$ [NC]
+  RewriteRule ^ - [F,L]
+</IfModule>
+
+# Cap request body at 2 MB (kills cheap memory-exhaustion floods).
+<IfModule mod_php.c>
+  php_value post_max_size 2M
+  php_value upload_max_filesize 2M
+  php_value max_execution_time 20
+</IfModule>
+LimitRequestBody 2097152
 
 # 3. Block hidden files/dirs (.env, .git, .htaccess, .user.ini, .DS_Store …)
 <FilesMatch "^\.">
