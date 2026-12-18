@@ -254,6 +254,10 @@ function applyRole() {
 function renderSecurity() {
   const who = $("#securityUser");
   if (who) who.textContent = "Signed in as @" + (state.username || "user");
+  const secU = $("#secUsername");
+  if (secU) secU.value = state.username || "";
+  const secF = $("#secFullname");
+  if (secF) secF.value = state.userName || "";
   const roleText = state.role === "owner" ? "OWNER" : state.role === "admin" ? "ADMIN" : "RESELLER";
   const sideRole = $("#sideRoleLabel");
   if (sideRole) sideRole.textContent = roleText;
@@ -734,6 +738,10 @@ function renderBrandInputs() {
 function renderSecurity() {
   const who = $("#securityUser");
   if (who) who.textContent = "Signed in as @" + (state.username || "user");
+  const secU = $("#secUsername");
+  if (secU) secU.value = state.username || "";
+  const secF = $("#secFullname");
+  if (secF) secF.value = state.userName || "";
   const roleText = state.role === "owner" ? "OWNER" : state.role === "admin" ? "ADMIN" : "RESELLER";
   const sideRole = $("#sideRoleLabel");
   if (sideRole) sideRole.textContent = roleText;
@@ -1585,6 +1593,25 @@ $("#telegramForm").addEventListener("submit", async (e) => {
     toast(err.message, "err");
   } finally {
     if (btn) btn.disabled = false;
+  }
+});
+
+// Own username / full name edit (same old DB).
+$("#saveProfileBtn").addEventListener("click", async () => {
+  const username = ($("#secUsername").value || "").trim();
+  const name = ($("#secFullname").value || "").trim();
+  if (!username) { toast("Username required", "err"); return; }
+  const me = state.users.find(u => u.username === state.username || u.name === state.userName);
+  if (!me) { toast("Account not found", "err"); return; }
+  try {
+    const data = await api(`/users/${me.id}`, { method: "PATCH", body: { username, name } });
+    Object.assign(me, data.user);
+    state.username = username;
+    state.userName = name;
+    renderSecurity();
+    toast("Profile updated");
+  } catch (err) {
+    toast(err.message || "Update failed", "err");
   }
 });
 

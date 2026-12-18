@@ -169,7 +169,7 @@
       <button class="nav-link" data-page="keys"><svg class="i"><use href="#i-key"/></svg> Keys <span class="badge" id="navKeyCount">12</span></button>
       <button class="nav-link" data-page="pricing"><svg class="i"><use href="#i-tag"/></svg> Pricing</button>
 
-      <div class="nav-section">OWNER</div>
+      <div class="nav-section owner-only">OWNER</div>
       <button class="nav-link" data-page="owner"><svg class="i"><use href="#i-shield"/></svg> Owner Hub</button>
       <button class="nav-link" data-page="users"><svg class="i"><use href="#i-users"/></svg> Users</button>
       <button class="nav-link" data-page="referral"><svg class="i"><use href="#i-gift"/></svg> Referrals</button>
@@ -781,6 +781,11 @@
             </div>
             <form id="passwordForm" class="stack">
               <div class="small muted" id="securityUser">Signed in as @kamlesh</div>
+              <div class="form-grid">
+                <label class="field"><span>Username</span><input class="input" id="secUsername" autocomplete="username"></label>
+                <label class="field"><span>Full Name</span><input class="input" id="secFullname"></label>
+              </div>
+              <button class="btn btn-soft" type="button" id="saveProfileBtn"><svg class="i"><use href="#i-check"/></svg> Update Name</button>
               <label class="field">
                 <span>Current password</span>
                 <input class="input" type="password" id="pwCurrent" autocomplete="current-password" required>
@@ -794,21 +799,7 @@
             </form>
           </section>
 
-          <section class="card">
-            <div class="card-head">
-              <div class="card-title">
-                <span class="icon-tile amber"><svg class="i"><use href="#i-refresh"/></svg></span>
-                <div>Data Tools</div>
-              </div>
-            </div>
-            <div class="stack">
-              
-              <div class="between">
-                <button class="btn btn-ghost" data-action="reset-demo"><svg class="i"><use href="#i-refresh"/></svg> Reload Data</button>
-                <button class="btn btn-danger" id="logoutBtn2"><svg class="i"><use href="#i-logout"/></svg> Logout</button>
-              </div>
-            </div>
-          </section>
+
         </div>
 
 
