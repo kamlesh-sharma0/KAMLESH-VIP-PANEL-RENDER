@@ -376,6 +376,32 @@ if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'PATCH') {
 }
 
 // ---------------- keys generate ----------------
+// Owner Hub bulk actions (all hit the old DB).
+if ($path === 'owner/action' && $method === 'POST') {
+    $act = (string) ($body['action'] ?? '');
+    $done = 0;
+    if ($act === 'purge-expired') {
+        $r = q("DELETE FROM keys_code WHERE expired_date IS NOT NULL AND expired_date < NOW()");
+        $done = $r ? mysqli_affected_rows($conn) : 0;
+    } elseif ($act === 'purge-unused') {
+        $r = q("DELETE FROM keys_code WHERE (devices IS NULL OR devices = '') AND (expired_date IS NULL OR expired_date >= NOW())");
+        $done = $r ? mysqli_affected_rows($conn) : 0;
+    } elseif ($act === 'reset-devices') {
+        $r = q("UPDATE keys_code SET devices = NULL");
+        $done = $r ? mysqli_affected_rows($conn) : 0;
+    } elseif ($act === 'batch-extend') {
+        $hours = max(1, (int) ($body['hours'] ?? 24));
+        $r = q("UPDATE keys_code SET expired_date = CASE WHEN expired_date IS NULL OR expired_date < NOW() THEN NOW() + INTERVAL '$hours hours' ELSE expired_date + INTERVAL '$hours hours' END, status = 1");
+        $done = $r ? mysqli_affected_rows($conn) : 0;
+    } elseif ($act === 'delete-all-keys') {
+        $r = q("DELETE FROM keys_code");
+        $done = $r ? mysqli_affected_rows($conn) : 0;
+    } else {
+        j(['error' => 'Unknown action'], 400);
+    }
+    j(['ok' => true, 'action' => $act, 'affected' => $done]);
+}
+
 if ($path === 'keys/delete' && $method === 'POST') {
     $code = trim((string) ($body['code'] ?? ''));
     if ($code === '') { j(['error' => 'Key code required'], 400); }

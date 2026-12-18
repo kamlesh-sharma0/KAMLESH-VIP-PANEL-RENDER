@@ -1158,26 +1158,30 @@ function addUserModal() {
 
 function batchExtendModal() {
   openModal(`
-    ${modalHead("Batch Extend Keys", "clock", "green")}
+    ${modalHead("Saari keys extend karein", "clock", "green")}
     <div class="modal-body">
-      <p class="modal-note">The chosen hours will be added to all unused and active keys.</p>
+      <p class="modal-note">Jitne ghante likhoge wo sab unused aur active keys me add ho jayenge.</p>
       <label class="field" style="margin-top:13px">
-        <span>Hours to add</span>
+        <span>Ghante add karein</span>
         <input class="input" id="batchHours" type="number" min="1" value="24">
       </label>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" data-close>Cancel</button>
-      <button class="btn" id="doBatch">${ic("check")} Extend All</button>
+      <button class="btn" id="doBatch">${ic("check")} Sab extend karein</button>
     </div>`);
-  $("#doBatch").addEventListener("click", () => {
+  $("#doBatch").addEventListener("click", async () => {
     const hours = Math.max(1, parseInt($("#batchHours").value || "24", 10));
-    let count = 0;
-    state.keys.forEach(k => {
-      if (k.status !== "expired") { k.status = "active"; count++; }
-    });
-    save(); renderAll(); closeModal();
-    toast(`${count} keys extended by ${hours}h`);
+    try {
+      const data = await api("/owner/action", { method: "POST", body: { action: "batch-extend", hours } });
+      closeModal();
+      const boot = await api("/bootstrap");
+      applyServerState(boot);
+      renderAll();
+      toast(`${data.affected} keys ${hours}h extend ho gayin`);
+    } catch (err) {
+      toast(err.message || "Extend fail", "err");
+    }
   });
 }
 
@@ -1232,26 +1236,30 @@ function exportCsv() {
   toast("CSV exported");
 }
 
+async function ownerBulk(action, title, desc, okLabel, extra = {}) {
+  confirmDialog(title, desc, okLabel, async () => {
+    try {
+      const data = await api("/owner/action", { method: "POST", body: { action, ...extra } });
+      toast(`${data.affected} par kaam ho gaya`);
+      // Refresh full state from the old DB.
+      const boot = await api("/bootstrap");
+      applyServerState(boot);
+      renderAll();
+    } catch (err) {
+      toast(err.message || "Fail ho gaya", "err");
+    }
+  });
+}
+
 function handleAction(action) {
   if (action === "purge-expired") {
-    confirmDialog("Purge expired keys?", "All expired keys will be permanently deleted.", "Purge Now", () => {
-      const n = state.keys.filter(k => k.status === "expired").length;
-      state.keys = state.keys.filter(k => k.status !== "expired");
-      save(); renderAll(); toast(`${n} expired keys purged`);
-    });
+    ownerBulk("purge-expired", "Expired keys delete karein?", "Saari expire hui keys permanently delete ho jayengi.", "OK");
   }
   if (action === "purge-unused") {
-    confirmDialog("Purge unused keys?", "Keys that were never used will be deleted.", "Purge Now", () => {
-      const n = state.keys.filter(k => k.status === "unused").length;
-      state.keys = state.keys.filter(k => k.status !== "unused");
-      save(); renderAll(); toast(`${n} unused keys purged`);
-    });
+    ownerBulk("purge-unused", "Unused keys delete karein?", "Jin keys par kisi ne device use nahi kiya, wo delete ho jayengi.", "OK");
   }
   if (action === "reset-devices") {
-    confirmDialog("Reset all devices?", "Registered devices on every key will be reset to 0.", "Reset Devices", () => {
-      state.keys.forEach(k => k.devices = 0);
-      save(); renderAll(); toast("All devices reset");
-    });
+    ownerBulk("reset-devices", "Saare devices reset karein?", "Har key par registered devices 0 ho jayenge.", "OK");
   }
   if (action === "batch-extend") batchExtendModal();
   if (action === "broadcast") {
@@ -1260,14 +1268,11 @@ function handleAction(action) {
       $("#announceText").focus();
       $("#announceText").scrollIntoView({ behavior: "smooth", block: "center" });
     }, 200);
-    toast("Broadcast editor ready");
+    toast("Broadcast editor tayyar hai");
   }
   if (action === "export") exportCsv();
   if (action === "delete-all-keys") {
-    confirmDialog("Reset all keys?", "All keys will be deleted. This cannot be undone.", "Delete All", () => {
-      state.keys = [];
-      save(); renderAll(); toast("All keys deleted");
-    });
+    ownerBulk("delete-all-keys", "Saari keys delete karein?", "Saari keys permanently delete ho jayengi. Ye wapas nahi aa sakti.", "OK");
   }
   if (action === "reset-demo") {
     refreshFromServer()
