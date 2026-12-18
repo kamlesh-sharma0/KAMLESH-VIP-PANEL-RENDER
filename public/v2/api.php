@@ -171,16 +171,16 @@ if ($path === 'bootstrap') {
         ];
     }
 
-    $plans = rows("SELECT code, price, duration FROM pricing_config ORDER BY duration LIMIT 20");
+    // Same prices as the old panel (Keys.php), not from a separate table.
+    $priceMap = [1 => 20, 6 => 60, 12 => 120, 24 => 150, 72 => 400, 168 => 800, 720 => 1500, 1440 => 2500];
     $planList = [];
-    foreach ($plans as $p) {
-        $d = (int) $p['duration'];
+    foreach ($priceMap as $d => $price) {
         $planList[] = [
-            'id' => $p['code'],
+            'id' => 'plan-' . $d,
             'title' => $d >= 24 ? ($d / 24 . ' Days') : ($d . ' Hours'),
-            'duration' => $d,
-            'price' => (int) $p['price'],
-            'tag' => '',
+            'duration' => (int) $d,
+            'price' => (int) $price,
+            'tag' => $d === 24 ? 'HOT' : '',
         ];
     }
 
