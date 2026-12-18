@@ -3,6 +3,17 @@
 // Never let a cached error page stick in the browser.
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
+// The new V2 UI is served at the root and /login. The old CodeIgniter app,
+// old routes, old DB and old Telegram bot stay fully intact behind it.
+$kmPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+if ($kmPath === '/' || $kmPath === '/login' || $kmPath === '/index.php') {
+    $v2 = __DIR__ . '/v2/index.html';
+    if (is_file($v2)) {
+        readfile($v2);
+        exit;
+    }
+}
+
 // Path to the front controller (this file)
 define('FCPATH', __DIR__ . DIRECTORY_SEPARATOR);
 
