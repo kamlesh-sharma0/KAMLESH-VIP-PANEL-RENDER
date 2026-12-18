@@ -192,8 +192,8 @@ if ($path === 'bootstrap') {
             'used' => (int) $r['used_count'],
             'usedBy' => $r['used_by'],
             'expiry' => $r['acc_expiration'],
-            'days' => $r['acc_expiration'] ? $days . 'd' : '∞',
-            'created' => $r['acc_expiration'] ? date('d M Y', strtotime($r['acc_expiration'])) : 'lifetime',
+            'days' => (int) $r['unlimited'] === 1 ? '∞' : ($r['acc_expiration'] ? $days . 'd' : '∞'),
+            'created' => (int) $r['unlimited'] === 1 ? 'lifetime' : ($r['acc_expiration'] ? date('d M Y', strtotime($r['acc_expiration'])) : 'lifetime'),
         ];
     }
 
