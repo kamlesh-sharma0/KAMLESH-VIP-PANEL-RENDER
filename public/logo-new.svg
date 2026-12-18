@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="circle"><circle cx="256" cy="256" r="248"/></clipPath>
+  </defs>
+  <!-- red circle background -->
+  <circle cx="256" cy="256" r="248" fill="#E50914"/>
+  <g clip-path="url(#circle)">
+    <!-- white blob body -->
+    <path d="M150 512 C120 400 130 300 170 250 C210 200 300 195 350 245 C400 295 410 400 385 512 Z" fill="#F7F7F7"/>
+    <!-- face (eyes + smile) -->
+    <circle cx="210" cy="300" r="15" fill="#111"/>
+    <circle cx="305" cy="300" r="15" fill="#111"/>
+    <path d="M195 350 Q258 395 320 350" stroke="#111" stroke-width="13" fill="none" stroke-linecap="round"/>
+    <!-- middle finger gesture -->
+    <path d="M330 430 q20 -25 30 -45 q5 -12 -3 -18 q-10 -5 -16 8 l-12 30" stroke="#111" stroke-width="16" fill="none" stroke-linecap="round"/>
+    <!-- black cap -->
+    <path d="M120 250 Q160 150 260 150 Q360 150 400 250 Z" fill="#111"/>
+    <path d="M110 250 Q260 220 410 250 Q420 265 400 272 Q260 245 120 272 Q100 265 110 250 Z" fill="#111"/>
+    <!-- red crown on cap -->
+    <path d="M228 205 L245 175 L262 200 L280 165 L298 205 Z" fill="none" stroke="#E50914" stroke-width="11" stroke-linejoin="round"/>
+  </g>
+</svg>

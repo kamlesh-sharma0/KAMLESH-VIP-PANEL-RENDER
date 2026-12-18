@@ -456,19 +456,18 @@ h1 span:nth-child(9){
 	<section>
 		<video src='smoke.mp4' autoplay muted></video>
 		<h1>
-			<span>P</span>
-			<span>R</span>
-			<span>I</span>
-			<span>N</span>
-			<span>C</span>
-			<span>E</span>
-			<span> </span>
-			<span>P</span>
+			<span>K</span>
 			<span>A</span>
-			<span>N</span>
-			<span>E</span>
+			<span>M</span>
 			<span>L</span>
-			<br><p>Welcome Mother Fucker</p>
+			<span>E</span>
+			<span>S</span>
+			<span>H</span>
+			<span> </span>
+			<span>V</span>
+			<span>I</span>
+			<span>P</span>
+			<br><p>Welcome! Apna account connect karein.</p>
 		</h1>
 	</section>
 	<div class='about'>
@@ -478,7 +477,7 @@ h1 span:nth-child(9){
 
             <div class='message'>
                 <span class='text text-1'>Success</span>
-                <span class='text text-2'>Your are Confirmed Bachee</span>
+                <span class='text text-2'>Account confirm ho gaya</span>
             </div>
         </div>
         <i class='fa-solid fa-xmark close'></i>
@@ -487,18 +486,11 @@ h1 span:nth-child(9){
         </div>
 		<div class='main'>
 			<div class='about-text'>
-				<h2>Hello 𝗕𝗮𝗰𝗵𝗲𝗲𝗲 </h1>
-				<h5>Welcome<span> 𝗠𝗔𝗗𝗘𝗥𝗖𝗛𝗢𝗗</span></h5>
-				<p>𝗧𝗘𝗥𝗜 𝗕𝗛𝗘𝗡 𝗞𝗜 𝗖𝗛𝗨𝗧 𝗞𝗛𝗔 𝗝𝗔𝗨 𝗠𝗔𝗗𝗘𝗥𝗖𝗛𝗢𝗗 😡<br>
-𝗛𝗜𝗝𝗗𝗘 𝗞𝗜 𝗔𝗨𝗟𝗔𝗗 𝗠𝗔𝗗𝗘𝗥𝗖𝗛𝗢𝗗<br>
-𝗧𝗘𝗥𝗜 𝗕𝗛𝗘𝗡 𝗞𝗘 𝗕𝗛𝗢𝗦𝗗𝗔𝗔 𝗠𝗔𝗥𝗨 𝗥𝗔𝗡𝗗𝗜 𝗞𝗜 𝗔𝗨𝗟𝗔𝗧 𝗧𝗘𝗥𝗔 𝗕𝗔𝗔𝗣 𝗛𝗨 𝗠𝗔𝗗𝗘𝗥𝗖𝗛𝗢𝗗 𝗚𝗔𝗟𝗜 𝗗𝗘𝗚𝗔 𝗧𝗘𝗥𝗜 𝗕𝗔𝗔𝗣 𝗥𝗔𝗡𝗗𝗪𝗔 𝗛𝗔𝗜 𝗡𝗔 𝗥𝗔𝗡𝗗𝗜<br>
-𝗧𝗨 𝟮 𝗥𝗦 𝗠𝗔𝗜 𝗖𝗛𝗨𝗗𝗪𝗔𝗧𝗜 𝗛𝗔𝗜 𝗡𝗔 𝗠𝗔𝗗𝗘𝗥𝗖𝗛𝗢𝗗 𝗥𝗻𝗱𝗶 𝗸𝗶 𝗮𝘂𝗹𝗮𝗱 𝗺𝗮𝗱𝗲𝗿𝗰𝗵𝗼𝗱 𝗸𝗲 𝗯𝗮𝗰𝗵𝗲𝗲𝗲<br>
-𝗚𝗕 𝗥𝗢𝗔𝗗 𝗞𝗜 𝗦𝗔𝗦𝗧𝗜 𝗥𝗔𝗡𝗗𝗜<br>
-𝗕𝗛𝗘𝗡 𝗞𝗘 𝗟𝗔𝗪𝗗𝗘𝗘<br>
-𝗖𝗼𝗽𝘆 𝗽𝗮𝘀𝘁𝗶𝗻𝗴 𝗸𝗿𝗲𝗴𝗮 𝗺𝗮𝗱𝗲𝗿𝗰𝗵𝗼𝗱<br>
-𝗠𝗲𝗿𝗲 𝗱𝗼𝘀𝘁𝗼 𝗸𝗼 𝗴𝗮𝗹𝗶 𝗱𝗲𝗴𝗮 𝗯𝗲𝘁𝗮 𝗯𝗮𝗮𝗽 𝗸𝗼  𝗸𝗿 𝘁𝗲𝗿𝗶 𝗺𝗮𝗸𝗼 𝗻𝗮 𝗰𝗵𝗼𝗱𝗮 𝘁𝗼𝗵 𝗸𝗲𝗵𝗻𝗮 𝗮𝘂𝗿 𝗹𝘂𝗻𝗱 𝘀𝗲 𝗳𝗶𝗴𝗵𝘁 𝗰𝗼𝗺𝗽𝗹𝗲𝘁𝗲 𝗮𝘂𝗸𝗮𝘁 𝗵𝗮𝗶 𝘁𝗼𝗵 𝘃𝗰 𝗮𝗮𝗮𝗮 𝗿𝗮𝗻𝗱𝗶 𝗸𝗲 𝗽𝗶𝗹𝗹𝗲𝗲 😂BHANKELODE TERE MAA KO NANGI CHODU MADHACHODO KE BAACHE LAUDE SE SAKAL KE BHANKELUND TERE MAA KE CHUT KA KAL DUSSEHRA BANAU TERE MAA KE CHUT TRAIN KE NICHE DAABA TU MAA KE CHOD TERE MAA KE CHUT ITNE JOOR SE MAARU KE TERE MAA KE CHUT NASA KE PAAS CHALE JAAYE PHIR NASA BAALE TERE MAA KE CHUT ROCKET SE BAAND KA TERE MAA KA DUSSEHRA BANA DU MADHACHOD BETICHOD.</p>
-                  <h5>Hay Bachee Touch Here</h5>
-				<button type='button'><a href='#'>Let's Talk</a></button>
+				<h2>Swagat hai!</h2>
+				<h5>KAMLESH <span>VIP PANEL</span> se connected ho.</h5>
+				<p>Apna account aur device connect karne ke liye niche diye gaye buttons ka istemal karein. Koi madad chahiye to owner se contact karein.</p>
+                  <h5>Madad ke liye yahan tap karein</h5>
+				<button type='button'><a href='https://t.me/KAMLESHMODZZ' target='_blank' rel='noopener'>Contact Owner</a></button>
 			</div>
 		</div>
 	</div>
