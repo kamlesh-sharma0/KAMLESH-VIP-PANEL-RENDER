@@ -1165,7 +1165,7 @@ class TelegramBot
         $builder = $this->db->table('keys_code')
             ->select('user_key, game, duration, expired_date, max_devices, devices, status, registrator, created_at')
             ->orderBy('id_keys', 'DESC')
-            ->limit(15);
+            ->limit(10);
 
         if (! $global) {
             $builder->where('registrator', $user->username);
