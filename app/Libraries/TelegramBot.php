@@ -1463,66 +1463,51 @@ class TelegramBot
         $this->schemaReady = true;
     }
 
-    private function reply(string $text, array $extra = []): array
+    private function reply(string $text, array $extra = []): void
     {
         if ($this->chatId === null) {
-            return [];
+            return;
         }
 
         if (mb_strlen($text) > 4000) {
             $text = mb_substr($text, 0, 3990) . "\n…";
         }
 
-        return $this->api->sendMessage($this->chatId, $text, $extra);
+        $this->api->sendMessage($this->chatId, $text, $extra);
     }
 
     /**
-     * Send a reply with the main menu keyboard attached and pin it, so the
-     * buttons stay on top of the user's chat even after a wrong typed input.
+     * Send a reply with the main menu keyboard attached.
+     * No pinning: every reply already carries the menu, so a pinned copy is
+     * redundant and would leave a stale menu on top of the chat.
      */
     private function replyWithMenu(string $text): void
     {
-        $sent = $this->reply($text, $this->keyboard());
-        $this->pinMenu($sent);
-    }
-
-    /**
-     * Pin the most recently sent menu message. Telegram keeps only one pinned
-     * message per chat, so this replaces the previous menu silently.
-     */
-    private function pinMenu(array $sent): void
-    {
-        $messageId = $sent['result']['message_id'] ?? null;
-        if ($messageId === null || $this->chatId === null) {
-            return;
-        }
-
-        try {
-            $this->api->pinChatMessage($this->chatId, (int) $messageId);
-        } catch (\Throwable $e) {
-            log_message('error', 'Telegram pinMenu failed: {message}', ['message' => $e->getMessage()]);
-        }
+        $this->reply($text, $this->keyboard());
     }
 
     private function keyboard(): array
     {
+        $green = ['style' => 'success']; // green
+        $blue  = ['style' => 'primary']; // blue
+
         $rows = [
             [
-                ['text' => '🔑 Key banao', 'callback_data' => 'key'],
-                ['text' => '📋 Meri Keys', 'callback_data' => 'mykeys'],
+                array_merge(['text' => '🔑 Key banao', 'callback_data' => 'key'], $green),
+                array_merge(['text' => '📋 Meri Keys', 'callback_data' => 'mykeys'], $blue),
             ],
             [
-                ['text' => '💰 Balance', 'callback_data' => 'balance'],
-                ['text' => '💵 Rate List', 'callback_data' => 'prices'],
+                array_merge(['text' => '💰 Balance', 'callback_data' => 'balance'], $blue),
+                array_merge(['text' => '💵 Rate List', 'callback_data' => 'prices'], $blue),
             ],
             [
-                ['text' => '👑 Owner', 'callback_data' => 'owner'],
-                ['text' => '❓ Help', 'callback_data' => 'help'],
+                array_merge(['text' => '👑 Owner', 'callback_data' => 'owner'], $blue),
+                array_merge(['text' => '❓ Help', 'callback_data' => 'help'], $blue),
             ],
         ];
 
         if ($this->isOwner()) {
-            $rows[] = [['text' => '📢 Broadcast', 'callback_data' => 'broadcast']];
+            $rows[] = [array_merge(['text' => '📢 Broadcast', 'callback_data' => 'broadcast'], $green)];
         }
 
         return [
