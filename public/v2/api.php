@@ -144,7 +144,7 @@ if ($path === 'bootstrap') {
     $isOwner = ($role === 'owner');
     $uname = $user['username'];
 
-    $keys = rows("SELECT user_key, duration, max_devices, devices, status, expired_date, registrator
+    $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator
                   FROM keys_code WHERE registrator = '" . esc($uname) . "' ORDER BY id_keys DESC LIMIT 500");
     $keyList = [];
     foreach ($keys as $k) {
@@ -168,7 +168,7 @@ if ($path === 'bootstrap') {
         $keyList[] = [
             'id' => $k['user_key'],
             'code' => $k['user_key'],
-            'game' => $k['game'] ?: 'PUBG',
+            'game' => ! empty($k['game']) ? $k['game'] : 'PUBG',
             'planLabel' => $label,
             'hours' => $hrs,
             'devices' => $used,
