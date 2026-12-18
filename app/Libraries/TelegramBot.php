@@ -1506,23 +1506,25 @@ class TelegramBot
 
     private function keyboard(): array
     {
+        // Colour scheme: green primary action, blue for everything else.
+        $green = ['button_color' => '#2EAC6E', 'text_color' => '#FFFFFF'];
+        $blue  = ['button_color' => '#368BD6', 'text_color' => '#FFFFFF'];
+
         $rows = [
+            [array_merge(['text' => '🔑  KEY BANAO', 'callback_data' => 'key'], $green)],
             [
-                ['text' => '🔑 Key banao', 'callback_data' => 'key'],
-                ['text' => '📋 Meri Keys', 'callback_data' => 'mykeys'],
+                array_merge(['text' => '📋 Meri Keys', 'callback_data' => 'mykeys'], $blue),
+                array_merge(['text' => '💰 Balance', 'callback_data' => 'balance'], $blue),
             ],
             [
-                ['text' => '💰 Balance', 'callback_data' => 'balance'],
-                ['text' => '💵 Rate List', 'callback_data' => 'prices'],
+                array_merge(['text' => '💵 Rate List', 'callback_data' => 'prices'], $blue),
+                array_merge(['text' => '👑 Owner', 'callback_data' => 'owner'], $blue),
             ],
-            [
-                ['text' => '👑 Owner', 'callback_data' => 'owner'],
-                ['text' => '❓ Help', 'callback_data' => 'help'],
-            ],
+            [array_merge(['text' => '❓  HELP / FAQ', 'callback_data' => 'help'], $blue)],
         ];
 
         if ($this->isOwner()) {
-            $rows[] = [['text' => '📢 Broadcast', 'callback_data' => 'broadcast']];
+            $rows[] = [array_merge(['text' => '📢 Broadcast', 'callback_data' => 'broadcast'], $green)];
         }
 
         return [
