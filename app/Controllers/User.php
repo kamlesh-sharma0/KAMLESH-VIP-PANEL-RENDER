@@ -53,14 +53,25 @@ class User extends BaseController
 
     public function index()
     {
-        $historyModel = new HistoryModel();
-        $data = [
-            'title' => 'Dashboard',
-            'user' => $this->user,
-            'time' => $this->time,
-            'history' => $historyModel->getAll(),
-        ];
-        return view('User/dashboard', $data);
+        try {
+            $historyModel = new HistoryModel();
+            $data = [
+                'title' => 'Dashboard',
+                'user' => $this->user,
+                'time' => $this->time,
+                'history' => $historyModel->getAll(),
+            ];
+            return view('User/dashboard', $data);
+        } catch (\Throwable $e) {
+            return response()->setStatusCode(500)->setBody(
+                '<h2>DEBUG ERROR</h2><pre>' . htmlspecialchars(
+                    get_class($e) . ': ' . $e->getMessage() . "\n"
+                    . 'FILE: ' . $e->getFile() . ':' . $e->getLine() . "\n"
+                    . $e->getTraceAsString(),
+                    ENT_QUOTES, 'UTF-8'
+                ) . '</pre>'
+            );
+        }
     }
     
      public function ref_index()
