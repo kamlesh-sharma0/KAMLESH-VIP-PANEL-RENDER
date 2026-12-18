@@ -1018,30 +1018,41 @@ function batchExtendModal() {
 }
 
 /* ------------------------------ actions ------------------------------ */
-function generateKeys(e) {
+async function generateKeys(e) {
   e.preventDefault();
   const plan = state.plans.find(p => String(p.id) === $("#genDuration").value);
   if (!plan) { toast("Select a duration", "err"); return; }
-  const game = $("#genGame").value;
+  const game = $("#genGame").value || "PUBG";
   const devices = Math.max(1, Math.min(10, parseInt($("#genDevices").value || "1", 10)));
   const count = Math.max(1, parseInt($("#genCount").value || "1", 10));
-  const newKeys = [];
-  for (let i = 0; i < count; i++) {
-    newKeys.push({
-      id: Date.now() + i,
-      code: prefixFor(plan.hours) + "XKAMLESH" + randCode(7),
+  const btn = e.target.querySelector('button[type="submit"]');
+  if (btn) btn.disabled = true;
+  try {
+    // Save to the OLD database through the V2 API.
+    const data = await api("/keys/generate", {
+      method: "POST",
+      body: { duration: plan.hours || plan.duration, devices, count, game }
+    });
+    const codes = (data && data.keys) || [];
+    const newKeys = codes.map((code, i) => ({
+      id: 'k' + Date.now() + i,
+      code,
       game,
-      planLabel: plan.label,
+      planLabel: plan.label || plan.title,
       devices: 0,
       max: devices,
       status: "unused",
       created: "Just now"
-    });
+    }));
+    state.keys.unshift(...newKeys);
+    save(); renderAll();
+    successModal(newKeys, plan, devices);
+    toast(`${newKeys.length} key${newKeys.length > 1 ? "s" : ""} generated`);
+  } catch (err) {
+    toast(err.message || "Generate failed", "err");
+  } finally {
+    if (btn) btn.disabled = false;
   }
-  state.keys.unshift(...newKeys);
-  save(); renderAll();
-  successModal(newKeys, plan, devices);
-  toast(`${count} key${count > 1 ? "s" : ""} generated`);
 }
 
 function exportCsv() {

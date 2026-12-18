@@ -149,15 +149,32 @@ if ($path === 'bootstrap') {
     $keyList = [];
     foreach ($keys as $k) {
         $used = $k['devices'] ? count(array_filter(explode(',', (string) $k['devices']))) : 0;
+        $max  = (int) $k['max_devices'];
+        $hrs  = (int) $k['duration'];
+        $label = $hrs >= 24
+            ? ((int) ($hrs / 24) . ($hrs === 24 ? ' Day' : ' Days'))
+            : ($hrs . ($hrs === 1 ? ' Hour' : ' Hours'));
+        // UI statuses: unused / active / expired.
+        if ($used > 0 && (int) $k['status'] === 1) {
+            $st = 'active';
+        } elseif (! empty($k['expired_date']) && strtotime((string) $k['expired_date']) <= time()) {
+            $st = 'expired';
+        } else {
+            $st = 'unused';
+        }
+        $created = $k['expired_date']
+            ? date('d M', strtotime((string) $k['expired_date']))
+            : 'Just now';
         $keyList[] = [
-            'key' => $k['user_key'],
-            'duration' => (int) $k['duration'],
-            'label' => (int) $k['duration'] >= 24 ? ((int) $k['duration'] / 24) . ' Days' : ((int) $k['duration'] . ' Hours'),
-            'used' => $used,
-            'max' => (int) $k['max_devices'],
-            'status' => (int) $k['status'] === 1 ? 'active' : 'inactive',
-            'expiry' => $k['expired_date'] ?: 'not started',
-            'owner' => $k['registrator'],
+            'id' => $k['user_key'],
+            'code' => $k['user_key'],
+            'game' => $k['game'] ?: 'PUBG',
+            'planLabel' => $label,
+            'hours' => $hrs,
+            'devices' => $used,
+            'max' => $max,
+            'status' => $st,
+            'created' => $created,
         ];
     }
 
@@ -211,8 +228,12 @@ if ($path === 'bootstrap') {
         $planList[] = [
             'id' => 'plan-' . $d,
             'title' => $title,
+            'label' => $title,
             'duration' => $d,
+            'hours' => $d,
             'price' => (int) $price,
+            'per' => (int) $price,
+            'total' => (int) $price,
             'tag' => $d === 24 ? 'HOT' : '',
         ];
     }
@@ -296,12 +317,14 @@ if ($path === 'keys/generate' && $method === 'POST') {
     $hours = (int) ($body['duration'] ?? 24);
     $devices = (int) ($body['devices'] ?? 1);
     $count = (int) ($body['count'] ?? 1);
-    $prefix = 'srcwala1x';
+    $game = strtoupper(trim((string) ($body['game'] ?? 'PUBG'))) ?: 'PUBG';
+    $uname = tokenUser() ?: 'srcwala1';
+    $prefix = $uname . 'x';
     $made = [];
     for ($i = 0; $i < min($count, 50); $i++) {
         $key = $prefix . bin2hex(random_bytes(8));
         q("INSERT INTO keys_code (user_key, game, duration, max_devices, devices, status, registrator, created_at)
-           VALUES ('" . esc($key) . "', 'PUBG', $hours, $devices, NULL, 1, 'srcwala1', NOW())");
+           VALUES ('" . esc($key) . "', '" . esc($game) . "', $hours, $devices, NULL, 1, '" . esc($uname) . "', NOW())");
         $made[] = $key;
     }
     j(['ok' => true, 'keys' => $made]);
