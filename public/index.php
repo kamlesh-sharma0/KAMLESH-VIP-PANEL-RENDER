@@ -1,5 +1,27 @@
 <?php
 
+// TEMP: capture any fatal/exception to a readable file for diagnosis.
+$kmErrLog = __DIR__ . '/km_error.txt';
+set_exception_handler(static function ($e) use ($kmErrLog): void {
+    @file_put_contents(
+        $kmErrLog,
+        date('c') . " EXCEPTION\n" . get_class($e) . ': ' . $e->getMessage() . "\n"
+        . 'FILE: ' . $e->getFile() . ':' . $e->getLine() . "\n" . $e->getTraceAsString() . "\n\n",
+        FILE_APPEND
+    );
+    throw $e;
+});
+register_shutdown_function(static function () use ($kmErrLog): void {
+    $err = error_get_last();
+    if ($err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        @file_put_contents(
+            $kmErrLog,
+            date('c') . " FATAL\n{$err['message']}\nFILE: {$err['file']}:{$err['line']}\n\n",
+            FILE_APPEND
+        );
+    }
+});
+
 // Path to the front controller (this file)
 define('FCPATH', __DIR__ . DIRECTORY_SEPARATOR);
 
