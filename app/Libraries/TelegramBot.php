@@ -364,17 +364,22 @@ class TelegramBot
             return false;
         }
 
+        // Telegram escapes HTML the owner types from the app (&lt;, &gt;,
+        // &amp;). Restore it, then turn any plain URL into a clickable link so
+        // the owner only has to paste the URL, not write HTML tags.
+        $text = $this->linkifyText($this->text);
+
         try {
             $res = $this->api->editMessageText(
                 $this->chatId,
                 $messageId,
-                $this->text,
+                $text,
                 $this->keyboard()
             );
             if (! empty($res['ok'])) {
                 // Remember it as the welcome template so the next /start shows
                 // this exact text to new users. Use {name} and {chat_id} as placeholders.
-                telegram_set_setting($this->db, 'welcome_text', $this->text);
+                telegram_set_setting($this->db, 'welcome_text', $text);
                 $this->reply(
                     "✅ Message update ho gaya.\n\n"
                     . 'Ye text ab <b>welcome template</b> ke tarah save hai — agle /start par yahi dikhega.' . "\n"
@@ -1641,6 +1646,43 @@ class TelegramBot
         }
 
         return date('d M Y, h:i A', $timestamp);
+    }
+
+    /**
+     * Restore HTML entities Telegram sends back from typed text, then turn
+     * plain URLs (http/https/t.me) into clickable <a> links. Already-linked
+     * URLs are left alone. Keeps owner-typed links working without HTML knowledge.
+     */
+    private function linkifyText(string $text): string
+    {
+        // Telegram escapes <, > and & that the owner types in the app.
+        $text = str_replace(['&lt;', '&gt;', '&amp;'], ['<', '>', '&'], $text);
+
+        // Protect links the owner already wrote as HTML <a>...</a>, so they
+        // are not wrapped a second time.
+        $protected = [];
+        $text = preg_replace_callback('~<a\s[^>]*href=[\"\']?[^\"\'>\s]+[\"\']?[^>]*>.*?</a>~isu', static function (array $m) use (&$protected): string {
+            $key = "\x00LINK" . count($protected) . "\x00";
+            $protected[$key] = $m[0];
+
+            return $key;
+        }, $text) ?? $text;
+
+        $pattern = '~(?<![\w@])(https?://[^\s<>"\']+|t\.me/[A-Za-z0-9_]+)~iu';
+        $text = preg_replace_callback($pattern, static function (array $m): string {
+            $url = $m[1];
+            $trailing = '';
+            // Keep a trailing punctuation mark outside the link.
+            if (preg_match('/[.,!?)\]]$/u', $url)) {
+                $trailing = substr($url, -1);
+                $url = rtrim($url, $trailing);
+            }
+            $safe = htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+            return '<a href="' . $safe . '">' . $safe . '</a>' . $trailing;
+        }, $text) ?? $text;
+
+        return str_replace(array_keys($protected), array_values($protected), $text);
     }
 
     private function h($value): string
