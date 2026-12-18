@@ -33,6 +33,8 @@ class TelegramBot
 
     private $ownerId = '';
 
+    private $botId = null;
+
     private $schemaReady = false;
 
     private $prices = [
@@ -353,9 +355,24 @@ class TelegramBot
             return false;
         }
 
-        $fromBot  = ! empty($this->replyTo['from']['is_bot']);
+        $replyFrom = $this->replyTo['from'] ?? [];
+        $fromBot   = ! empty($replyFrom['is_bot']);
         $messageId = (int) ($this->replyTo['message_id'] ?? 0);
         if (! $fromBot || $messageId <= 0 || $this->text === '') {
+            return false;
+        }
+
+        // Only messages sent by THIS bot can be edited. A reply to another
+        // bot's message (or a forward/quote of it) must be rejected early.
+        if ($this->botId === null) {
+            try {
+                $me = $this->api->getMe();
+                $this->botId = (int) ($me['result']['id'] ?? 0) ?: null;
+            } catch (\Throwable $e) {
+                $this->botId = null;
+            }
+        }
+        if ($this->botId !== null && (int) ($replyFrom['id'] ?? 0) !== $this->botId) {
             return false;
         }
 
@@ -386,7 +403,13 @@ class TelegramBot
                     . 'Har user ka naam/ID ke liye <code>{name}</code> aur <code>{chat_id}</code> likho.'
                 );
             } else {
-                $this->reply('❌ Ye message edit nahi ho saka. Sirf bot ki bheji hui messages edit hoti hain.');
+                $reason = (string) ($res['description'] ?? 'unknown error');
+                log_message('error', 'Telegram editMessageText rejected: {reason}', ['reason' => $reason]);
+                $this->reply(
+                    '❌ Edit nahi ho saka: <code>' . $this->h($reason) . '</code>' . "\n"
+                    . 'Sirf isi bot ki original (forward/quote nahi ki hui) message edit hoti hai. '
+                    . 'Asli bot message par Reply karke naya text bhejo.'
+                );
             }
         } catch (\Throwable $e) {
             log_message('error', 'Telegram editMessageText failed: {message}', ['message' => $e->getMessage()]);
