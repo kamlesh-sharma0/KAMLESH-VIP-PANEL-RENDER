@@ -1,49 +1,65 @@
-# Disable directory browsing
+# ============================================================
+# KAMLESH VIP PANEL — HTTP hardening (anti code/file dump)
+# ============================================================
+
+# 1. No directory listing, ever.
 Options All -Indexes
 
-# ----------------------------------------------------------------------
-# Rewrite engine
-# ----------------------------------------------------------------------
+# 2. Hide server tech.
+ServerSignature Off
 
-# Turning on the rewrite engine is necessary for the following rules and features.
-# FollowSymLinks must be enabled for this to work.
+<IfModule mod_headers.c>
+  Header unset X-Powered-By
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set Referrer-Policy "no-referrer-when-downgrade"
+</IfModule>
+
+# 3. Block hidden files/dirs (.env, .git, .htaccess, .user.ini, .DS_Store …)
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
 <IfModule mod_rewrite.c>
-	Options +FollowSymlinks
-	RewriteEngine On
+  RewriteEngine On
 
-	# If you installed CodeIgniter in a subfolder, you will need to
-	# change the following line to match the subfolder you need.
-	# http://httpd.apache.org/docs/current/mod/mod_rewrite.html#rewritebase
-	# RewriteBase /
+  # 4. Block sensitive directories entirely (source, config, logs, backups).
+  RewriteRule ^(?:app|system|vendor|writable|docker|scripts|database|config|storage|backup|backups|logs|tmp)(?:/|$) - [F,L,NC]
 
-	# Redirect Trailing Slashes...
-	RewriteCond %{REQUEST_FILENAME} !-d
-	RewriteCond %{REQUEST_URI} (.+)/$
-	RewriteRule ^ %1 [L,R=301]
+  # 5. Block any attempt to reach hidden paths (.git/, .env, etc),
+  #    but allow Let's Encrypt ACME challenge for SSL renewal.
+  RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/ [NC]
+  RewriteRule (^|/)\. - [F,L]
 
-	# Rewrite "www.example.com -> example.com"
-	RewriteCond %{HTTPS} !=on
-	RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
-	RewriteRule ^ http://%1%{REQUEST_URI} [R=301,L]
+  # 6. Block file-dump target extensions — source, dumps, configs, archives.
+  #    (only blocks direct URL access; the app's own PHP still runs normally)
+  RewriteCond %{REQUEST_FILENAME} -f
+  RewriteRule \.(?:sql|env|ini|conf|cfg|yml|yaml|toml|bak|old|orig|save|swp|swo|tmp|temp|log|git|svn|hg|md|txt|dist|lock|phar|tar|gz|zip|rar|7z|pdf|doc|docx|xls|xlsx|csv|json|xml)(?:$|\?) - [F,L,NC]
 
-	# Checks to see if the user is attempting to access a valid file,
-	# such as an image or css document, if this isn't true it sends the
-	# request to the front controller, index.php
-	RewriteCond %{REQUEST_FILENAME} !-f
-	RewriteCond %{REQUEST_FILENAME} !-d
-	RewriteRule ^([\s\S]*)$ index.php/$1 [L,NC,QSA]
+  # 7. Block PHP source disclosure via common dump tricks (?source, php://, base64).
+  RewriteCond %{QUERY_STRING} (?:source|src|download|readfile|file=|path=|inc=|include=|php://|base64|data:|\.\./|%2e%2e|%00) [NC,OR]
+  RewriteCond %{THE_REQUEST} (?:\.\./|%2e%2e/|%00|php://|data:) [NC]
+  RewriteRule ^ - [F,L]
 
-	# Ensure Authorization header is passed along
-	RewriteCond %{HTTP:Authorization} .
-	RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+  # 8. Redirect trailing slashes / www (CI4 defaults).
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_URI} (.+)/$
+  RewriteRule ^ %1 [L,R=301]
+
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+  RewriteRule ^ http://%1%{REQUEST_URI} [R=301,L]
+
+  # 9. Normal CI4 front-controller routing.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^([\s\S]*)$ index.php/$1 [L,NC,QSA]
+
+  # Pass Authorization header.
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 </IfModule>
 
 <IfModule !mod_rewrite.c>
-	# If we don't have mod_rewrite installed, all 404's
-	# can be sent to index.php, and everything works as normal.
-	ErrorDocument 404 index.php
+  ErrorDocument 404 index.php
 </IfModule>
-
-# Disable server signature start
-	ServerSignature Off
-# Disable server signature end
