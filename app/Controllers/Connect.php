@@ -123,409 +123,57 @@ class Connect extends BaseController
             ];
             
             return "<!DOCTYPE html>
-<html>
+<html lang='en'>
 <head>
-	<meta charset='utf-8'>
-	<meta name='viewport' content='width=device-width, initial-scale=1'>
-	<title>KAMLESH VIP PANEL</title>
-	<link rel='preconnect' href='https://fonts.googleapis.com'>
-	<link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>
-	<link href='https://fonts.googleapis.com/css2?family=Josefin+Sans:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&display=swap' rel='stylesheet'>
-	 <link rel='stylesheet' href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css'/>
-<style>
-body{
-	margin: 0;
-	padding: 0;
-	overflow: hidden;
-}
-p{
-	color: white;
-	font-size: 16px;
-	font-family: monospace;
-	animation: animete 3s linear forwards;
-}		
-section{
-	height: 100vh;
-	background: #000;
-	animation: section 8s linear forwards;
-}
-@keyframes section{
-	0%{
-		opacity: 0;
-		background: #000;
-	}
-	25%{
-		opacity: 1;
-	}
-	80%{
-		opacity: 1;
-		background: #000;
-	}
-	99%{
-		opacity: 0;
-		background: #000;
-		height: 100vh;
-	}
-	100%{
-		opacity: 1;
-		background: pink;
-		height: 0;
-
-	}
-}
-section:before{
-	content: '';
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: 100%;
-	height: 100%;
-	background: linear-gradient(to right, #f00,#f00,#0f0,#0ff,#ff0,#0ff);
-	mix-blend-mode: color;
-	pointer-events: none;
-	animation: section1 8s linear forwards;
-}
-@keyframes section1{
-	0%{
-		visibility: visible;
-	}
-	98%{
-		visibility: visible;
-	}
-	99%{
-		visibility: hidden;
-	}
-	100%{
-		visibility: hidden;
-	}
-}
-video{
-	object-fit: cover;
-	overflow: hidden;
-	animation: video 8s linear forwards;
-}
-h1{
-	margin: 0;
-	padding: 0;
-	position: absolute;
-	top: 50%;
-	transform: translateY(-50%);
-	width: 100%;
-	text-align: center;
-	color: #ddd;
-	font-size: 5em;
-	font-family: sans-serif;
-	letter-spacing: 0.2em;
-	animation: video 8s linear forwards;
-}
-@keyframes video{
-	0%{}
-	99%{
-		visibility: hidden;
-	}
-	100%{
-		visibility: hidden;
-	}
-}
-h1 span{
-	opacity: 0;
-	display: inline-block;
-	animation: animete 1s linear forwards;
-}
-@keyframes animete{
-	0%{
-		opacity: 0;
-		transform: rotateY(90deg);
-		filter: blur(10px);
-	}
-	100%{
-		opacity: 1;
-		transform: rotateY(0deg);
-		filter: blur(0);
-	}
-}
-h1 span:nth-child(1){
-	animation-delay: 1s;
-}
-h1 span:nth-child(2){
-	animation-delay: 2s;
-}
-h1 span:nth-child(3){
-	animation-delay: 2.5s;
-}
-h1 span:nth-child(4){
-	animation-delay: 3s;
-}
-h1 span:nth-child(5){
-	animation-delay: 3.5s;
-}
-h1 span:nth-child(6){
-	animation-delay: 3.75s;
-}
-h1 span:nth-child(7){
-	animation-delay: 4s;
-}
-h1 span:nth-child(8){
-	animation-delay: 4.40s;
-}
-h1 span:nth-child(9){
-	animation-delay: 4.75s;
-}
-
-.about{
-	width: 100%;
-	height: 1400px;
-	padding: 100px 0;
-	background-color: #191919;
-	font-family: 'Josefin Sans', sans-serif;
-}
-.about-text{
-	width: 95%;
-}
-.main{
-	width: 1130px;
-	max-width: 95%;
-	margin: 0 auto;
-	display: flex;
-	align-items: center;
-	justify-content: space-around;
-}
-.about-text h2{
-	color: white;
-	font-size: 50px;
-	text-transform: capitalize;
-	margin-bottom: 1px;
-}
-.about-text h5{
-	color: white;
-	font-size: 25px;
-	text-transform: capitalize;
-	margin-bottom: 25px;
-	letter-spacing: 2px;
-}
-.about-text h5 span{
-	color: #f9004d;
-}
-.about-text p{
-	color: #fcfc;
-	line-height: 20px;
-	font-size: 13px;
-	margin-bottom: 45px;
-}
-.about-text button{
-	background: #f9004d;
-	color: white;
-	text-decoration: none;
-	border: 2px solid transparent;
-	font-weight: bold;
-	padding: 13px 30px;
-	border-radius: 30px;
-	transition: .4s;
-}
-.about-text button:hover{
-	background: transparent;
-	border: 2px solid #f9004d;
-	cursor: pointer;
-}
-.about-text button a{
-	text-decoration: none;
-	color: #fff;
-}
-
-
-
-.toast{
-    position: absolute;
-    top: 25px;
-    right: 30px;
-    border-radius: 12px;
-    background: #fff;
-    padding: 20px 35px 20px 25px;
-    box-shadow: 0 5px 10px rgba(0,0,0,0.1);
-    border-left: 6px solid #4070f4;
-    overflow: hidden;
-    transform: translateX(calc(100% + 30px));
-    transition: all 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.35);
-}
-
-.toast.active{
-    transform: translateX(0%);
-}
-
-.toast .toast-content{
-    display: flex;
-    align-items: center;
-}
-
-.toast-content .check{
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 35px;
-    width: 35px;
-    background-color: #4070f4;
-    color: #fff;
-    font-size: 20px;
-    border-radius: 50%;
-}
-
-.toast-content .message{
-    display: flex;
-    flex-direction: column;
-    margin: 0 20px;
-}
-
-.message .text{
-    font-size: 20px;
-    font-weight: 400;;
-    color: #666666;
-}
-
-.message .text.text-1{
-    font-weight: 600;
-    color: #333;
-}
-
-.toast .close{
-    position: absolute;
-    top: 10px;
-    right: 15px;
-    padding: 5px;
-    cursor: pointer;
-    opacity: 0.7;
-}
-
-.toast .close:hover{
-    opacity: 1;
-}
-
-.toast .progress{
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    height: 3px;
-    width: 100%;
-    background: #ddd;
-}
-
-.toast .progress:before{
-    content: '';
-    position: absolute;
-    bottom: 0;
-    right: 0;
-    height: 100%;
-    width: 100%;
-    background-color: #4070f4;
-}
-
-.progress.active:before{
-    animation: progress 5s linear forwards;
-}
-
-@keyframes progress {
-    100%{
-        right: 100%;
-    }
-}
-@media screen and (max-width: 600px){
-	h1{
-		font-size: 1.5em;
-		transform: translateY(-70%);
-		letter-spacing: 0.1em;
-		top: 54%;
-	}
-	p{
-	    font-size: 9px;
-    }
-    video{
-    	object-fit: none;
-    	overflow: hidden;
-    	width: 200%;
-
-    }	
-    .message .text{
-    	 font-size: 13px;
-         font-weight: 200;;
-    }
-}
-
-</style>
-
+  <meta charset='utf-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover'>
+  <meta name='theme-color' content='#0b63e5'>
+  <title>KAMLESH VIP PANEL</title>
+  <link rel='icon' type='image/svg+xml' href='/logo-new.svg'>
+  <link rel='preconnect' href='https://fonts.googleapis.com'>
+  <link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>
+  <link href='https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap' rel='stylesheet'>
+  <style>
+    :root{--brand:#0b63e5;--brand-050:#eef5ff;--ink:#0b1526;--muted:#6b7a90;--card:#fff;--line:#e6edf7;--green:#16a34a}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);
+      background:radial-gradient(900px 500px at 90% -10%,rgba(11,99,229,.12),transparent 60%),radial-gradient(700px 400px at -10% 20%,rgba(56,189,248,.10),transparent 55%),#f4f8ff;
+      display:flex;align-items:center;justify-content:center;padding:20px}
+    .card{width:100%;max-width:460px;background:var(--card);border:1px solid var(--line);border-radius:22px;
+      box-shadow:0 18px 50px rgba(16,38,78,.10);overflow:hidden;animation:rise .35s ease both}
+    @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+    .top{background:linear-gradient(135deg,#0b63e5,#3f2d6e);padding:24px;display:flex;align-items:center;gap:14px;color:#fff}
+    .logo{width:54px;height:54px;border-radius:16px;background:#ffffff22;border:1px solid #ffffff44;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .logo img{width:100%;height:100%;object-fit:cover}
+    .brand b{display:block;font-size:19px;letter-spacing:-.02em}
+    .brand span{font-size:12px;opacity:.85;letter-spacing:.12em;text-transform:uppercase}
+    .body{padding:26px 24px 24px;text-align:center}
+    .pill{display:inline-flex;align-items:center;gap:7px;background:var(--brand-050);color:var(--brand);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:800;margin-bottom:16px}
+    .pill .dot{width:8px;height:8px;border-radius:50%;background:var(--green)}
+    h1{margin:0 0 8px;font-size:25px;letter-spacing:-.03em}
+    .tag{margin:0 0 20px;color:var(--muted);font-size:14px;line-height:1.6}
+    .btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:14px;border-radius:12px;
+      background:var(--brand);color:#fff;text-decoration:none;font-weight:800;font-size:14px;box-shadow:0 8px 20px rgba(11,99,229,.25)}
+    .btn.soft{background:var(--brand-050);color:var(--brand);box-shadow:none;margin-top:10px}
+    .foot{margin-top:20px;color:var(--muted);font-size:12px}
+    .foot a{color:var(--brand);text-decoration:none;font-weight:700}
+  </style>
 </head>
 <body>
-	<section>
-		<video src='smoke.mp4' autoplay muted></video>
-		<h1>
-			<span>K</span>
-			<span>A</span>
-			<span>M</span>
-			<span>L</span>
-			<span>E</span>
-			<span>S</span>
-			<span>H</span>
-			<span> </span>
-			<span>V</span>
-			<span>I</span>
-			<span>P</span>
-			<br><p>Welcome! Apna account connect karein.</p>
-		</h1>
-	</section>
-	<div class='about'>
-		<div class='toast'>
-        <div class='toast-content'>
-            <i class='fas fa-solid fa-check check'></i>
-
-            <div class='message'>
-                <span class='text text-1'>Success</span>
-                <span class='text text-2'>Account confirm ho gaya</span>
-            </div>
-        </div>
-        <i class='fa-solid fa-xmark close'></i>
-
-        <div class='progress'></div>
-        </div>
-		<div class='main'>
-			<div class='about-text'>
-				<h2>Swagat hai!</h2>
-				<h5>KAMLESH <span>VIP PANEL</span> se connected ho.</h5>
-				<p>Apna account aur device connect karne ke liye niche diye gaye buttons ka istemal karein. Koi madad chahiye to owner se contact karein.</p>
-                  <h5>Madad ke liye yahan tap karein</h5>
-				<button type='button'><a href='https://t.me/KAMLESHMODZZ' target='_blank' rel='noopener'>Contact Owner</a></button>
-			</div>
-		</div>
-	</div>
-	<script>
-const button = document.querySelector('button'),
-      toast = document.querySelector('.toast')
-      closeIcon = document.querySelector('.close'),
-      progress = document.querySelector('.progress');
-
-      let timer1, timer2;
-
-      button.addEventListener('click', () => {
-        toast.classList.add('active');
-        progress.classList.add('active');
-
-        timer1 = setTimeout(() => {
-            toast.classList.remove('active');
-        }, 5000); //1s = 1000 milliseconds
-
-        timer2 = setTimeout(() => {
-          progress.classList.remove('active');
-        }, 5300);
-      });
-      
-      closeIcon.addEventListener('click', () => {
-        toast.classList.remove('active');
-        
-        setTimeout(() => {
-          progress.classList.remove('active');
-        }, 300);
-
-        clearTimeout(timer1);
-        clearTimeout(timer2);
-      });
-	</script>
+  <div class='card'>
+    <div class='top'>
+      <span class='logo'><img src='/logo-new.svg' alt='KAMLESH'></span>
+      <span class='brand'><b>KAMLESH VIP PANEL</b><span>SRCWALA · LIVE</span></span>
+    </div>
+    <div class='body'>
+      <span class='pill'><span class='dot'></span> CONNECTED</span>
+      <h1>Swagat hai!</h1>
+      <p class='tag'>Aapka account KAMLESH VIP PANEL se connected ho gaya hai. Key aur device manage karne ke liye panel kholein ya madad ke liye owner se contact karein.</p>
+      <a class='btn' href='/login'>Panel kholein</a>
+      <a class='btn soft' href='https://t.me/KAMLESHMODZZ' target='_blank' rel='noopener'>Contact Owner</a>
+      <div class='foot'>© 2026 KAMLESH VIP PANEL · <a href='https://t.me/KAMLESHMODZZ' target='_blank' rel='noopener'>@KAMLESHMODZZ</a></div>
+    </div>
+  </div>
 </body>
 </html>";
             $this->response->setJSON($nata);
