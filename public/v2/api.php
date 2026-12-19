@@ -439,22 +439,22 @@ if ($path === 'keys/generate' && $method === 'POST') {
     $uname = tokenUser() ?: 'srcwala1';
     $custom = trim((string) ($body['custom'] ?? ''));
     $isCustom = $custom !== '';
-    if ($isCustom && (strlen($custom) < 4 || strlen($custom) > 19)) {
-        j(['error' => 'Custom key 4 se 19 characters ke beech honi chahiye'], 400);
-    }
-    if ($isCustom) {
-        // Exact key — no suffix, no random part. Duplicate check (old panel style).
-        if (one("SELECT id_keys FROM keys_code WHERE user_key = '" . esc($custom) . "' LIMIT 1")) {
-            j(['error' => 'Key already exists!!'], 409);
-        }
-        $count = 1; // a custom key is always a single key
-    }
-    $prefix = $isCustom ? '' : $uname . 'x';
+    $name = $isCustom ? preg_replace('/[^A-Za-z0-9]/', '', $custom) : $uname;
+    $name = $name !== '' ? $name : $uname;
+    $days = (int) round($hours / 24);
+    $dayTag = $days >= 1 ? ($days . 'D') : ($hours . 'H');
     $made = [];
     $count = max(1, min($count, 1000)); // safety cap only; UI never blocks a count
     for ($i = 0; $i < $count; $i++) {
-        // Custom = exact typed key; otherwise normal generated format.
-        $key = $isCustom ? $custom : ($prefix . bin2hex(random_bytes(8)));
+        // Format: NAME-DAYS-RANDOM (2–3 random chars), unique guaranteed.
+        if ($isCustom) {
+            do {
+                $rand = strtoupper(bin2hex(random_bytes(2)));
+                $key = $name . '-' . $dayTag . '-' . $rand;
+            } while (one("SELECT id_keys FROM keys_code WHERE user_key = '" . esc($key) . "' LIMIT 1"));
+        } else {
+            $key = $uname . 'x' . bin2hex(random_bytes(8));
+        }
         q("INSERT INTO keys_code (user_key, game, duration, max_devices, devices, status, registrator, created_at)
            VALUES ('" . esc($key) . "', '" . esc($game) . "', $hours, $devices, NULL, 1, '" . esc($uname) . "', NOW())");
         $made[] = $key;
