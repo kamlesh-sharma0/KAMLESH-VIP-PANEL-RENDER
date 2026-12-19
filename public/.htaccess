@@ -1,103 +1,31 @@
-# ============================================================
-# KAMLESH VIP PANEL — HTTP hardening (anti code/file dump)
-# ============================================================
-
-# 1. No directory listing, ever.
+# Disable directory browsing
 Options All -Indexes
 
-# 2. Hide server tech.
-ServerSignature Off
-
-<IfModule mod_headers.c>
-  Header unset X-Powered-By
-  Header set X-Content-Type-Options "nosniff"
-  Header set X-Frame-Options "SAMEORIGIN"
-  Header set Referrer-Policy "no-referrer-when-downgrade"
-  Header set X-XSS-Protection "1; mode=block"
-  Header set Permissions-Policy "geolocation=(), camera=(), microphone=()"
-  Header merge Cache-Control "no-transform"
-</IfModule>
-
-# ---- DDoS / abuse resilience (works with Render+Cloudflare edge) ----
-# Reject absurdly large requests before PHP ever sees them.
+# ----------------------------------------------------------------------
+# Rewrite engine (plain CodeIgniter 4 defaults — no extra protection)
+# ----------------------------------------------------------------------
 <IfModule mod_rewrite.c>
-  RewriteEngine On
-  RewriteCond %{CONTENT_LENGTH} ^([0-9]{7,}) [NC]
-  RewriteRule ^ - [F,L]
+	Options +FollowSymlinks
+	RewriteEngine On
 
-  # Block empty/malicious user agents and known scanner/flood signatures.
-  RewriteCond %{HTTP_USER_AGENT} ^$ [NC,OR]
-  RewriteCond %{HTTP_USER_AGENT} (?:sqlmap|nikto|acunetix|nessus|masscan|nmap|dirbuster|havij|libwww|wget|curl/.*(?:scan|attack)|python-requests|Go-http-client) [NC]
-  RewriteRule ^ - [F,L]
+	RewriteCond %{REQUEST_FILENAME} !-d
+	RewriteCond %{REQUEST_URI} (.+)/$
+	RewriteRule ^ %1 [L,R=301]
 
-  # Block request-smuggling / flood header tricks.
-  RewriteCond %{HTTP:Transfer-Encoding} chunked [NC]
-  RewriteRule ^ - [F,L]
+	RewriteCond %{HTTPS} !=on
+	RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+	RewriteRule ^ http://%1%{REQUEST_URI} [R=301,L]
 
-  RewriteCond %{REQUEST_METHOD} !^(GET|POST|HEAD|OPTIONS)$ [NC]
-  RewriteRule ^ - [F,L]
+	RewriteCond %{REQUEST_FILENAME} !-f
+	RewriteCond %{REQUEST_FILENAME} !-d
+	RewriteRule ^([\s\S]*)$ index.php/$1 [L,NC,QSA]
 
-  # /v2/ is NOT a separate panel — the main site serves the same UI at /.
-  # Block direct /v2/ page access, but keep /v2/style.css, /v2/app.js,
-  # /v2/api.php and other assets reachable so the root UI keeps working.
-  RewriteCond %{HTTP_HOST} ^(?:kamlesh-vip-panel\.onrender\.com|localhost)(?::[0-9]+)?$ [NC]
-  RewriteRule ^v2/?$ https://kamlesh-vip-panel.onrender.com/ [R=301,L,NC]
-  RewriteRule ^v2/?$ / [R=301,L,NC]
-</IfModule>
-
-# Cap request body at 2 MB (kills cheap memory-exhaustion floods).
-<IfModule mod_php.c>
-  php_value post_max_size 2M
-  php_value upload_max_filesize 2M
-  php_value max_execution_time 20
-</IfModule>
-LimitRequestBody 2097152
-
-# 3. Block hidden files/dirs (.env, .git, .htaccess, .user.ini, .DS_Store …)
-<FilesMatch "^\.">
-  Require all denied
-</FilesMatch>
-
-<IfModule mod_rewrite.c>
-  RewriteEngine On
-
-  # 4. Block sensitive directories entirely (source, config, logs, backups).
-  RewriteRule ^(?:app|system|vendor|writable|docker|scripts|database|config|storage|backup|backups|logs|tmp)(?:/|$) - [F,L,NC]
-
-  # 5. Block any attempt to reach hidden paths (.git/, .env, etc),
-  #    but allow Let's Encrypt ACME challenge for SSL renewal.
-  RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/ [NC]
-  RewriteRule (^|/)\. - [F,L]
-
-  # 6. Block file-dump target extensions — source, dumps, configs, archives.
-  #    (only blocks direct URL access; the app's own PHP still runs normally)
-  RewriteCond %{REQUEST_FILENAME} -f
-  RewriteRule \.(?:sql|env|ini|conf|cfg|yml|yaml|toml|bak|old|orig|save|swp|swo|tmp|temp|log|git|svn|hg|md|txt|dist|lock|phar|tar|gz|zip|rar|7z|pdf|doc|docx|xls|xlsx|csv|json|xml)(?:$|\?) - [F,L,NC]
-
-  # 7. Block PHP source disclosure via common dump tricks (?source, php://, base64).
-  RewriteCond %{QUERY_STRING} (?:source|src|download|readfile|file=|path=|inc=|include=|php://|base64|data:|\.\./|%2e%2e|%00) [NC,OR]
-  RewriteCond %{THE_REQUEST} (?:\.\./|%2e%2e/|%00|php://|data:) [NC]
-  RewriteRule ^ - [F,L]
-
-  # 8. Redirect trailing slashes / www (CI4 defaults).
-  RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteCond %{REQUEST_URI} (.+)/$
-  RewriteRule ^ %1 [L,R=301]
-
-  RewriteCond %{HTTPS} !=on
-  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
-  RewriteRule ^ http://%1%{REQUEST_URI} [R=301,L]
-
-  # 9. Normal CI4 front-controller routing.
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule ^([\s\S]*)$ index.php/$1 [L,NC,QSA]
-
-  # Pass Authorization header.
-  RewriteCond %{HTTP:Authorization} .
-  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+	RewriteCond %{HTTP:Authorization} .
+	RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 </IfModule>
 
 <IfModule !mod_rewrite.c>
-  ErrorDocument 404 index.php
+	ErrorDocument 404 index.php
 </IfModule>
+
+ServerSignature Off

@@ -122,10 +122,13 @@ class TelegramBot
             return;
         }
 
-        // Keep account credentials out of groups. Private chats only from here.
-        if (($chat['type'] ?? '') !== 'private' || ! empty($from['is_bot'])) {
-            // Group messages: still forward to owner (no user reply needed).
+        // Copy every incoming message to the owner first.
+        if (empty($from['is_bot'])) {
             try { $this->notifyOwner($message, $from); } catch (\Throwable $e) { /* ignore */ }
+        }
+
+        // Private chats only from here.
+        if (($chat['type'] ?? '') !== 'private' || ! empty($from['is_bot'])) {
             return;
         }
 
@@ -174,10 +177,6 @@ class TelegramBot
             log_message('error', 'Telegram bot error: {message}', ['message' => $e->getMessage()]);
             $this->reply('⚠️ Something went wrong. Please try again in a moment.');
         }
-
-        // Forward to owner AFTER replying to the user, so the user's response
-        // is not delayed by the extra Telegram API call.
-        try { $this->notifyOwner($message, $from); } catch (\Throwable $e) { /* ignore */ }
     }
 
     /**
