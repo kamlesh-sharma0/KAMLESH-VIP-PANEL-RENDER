@@ -824,7 +824,9 @@ class TelegramBot
 
         switch ($cmd) {
             case '/start':
-                if (! empty($args)) {
+                if (! empty($args) && strtolower((string) $args[0]) === 'setup') {
+                    $this->sendSetupVideo();
+                } elseif (! empty($args)) {
                     $this->linkByCode((string) $args[0]);
                 } else {
                     $this->help(true);
@@ -907,6 +909,13 @@ class TelegramBot
     private function naturalLanguage(string $text): void
     {
         $lower = mb_strtolower($text);
+
+        // Setup video: any message containing "setup" sends the demo video.
+        if (preg_match('/^\s*setup\b/iu', $text)) {
+            $this->sendSetupVideo();
+
+            return;
+        }
 
         // Owner-only broadcast controls.
         if ($this->isOwner()) {
@@ -1092,6 +1101,9 @@ class TelegramBot
 
         $custom = $this->customText($welcome ? 'welcome' : 'help', '');
         if ($custom !== '') {
+            if ($welcome && stripos($custom, 'setup video') === false) {
+                $custom .= "\n" . '🎬 <a href="https://t.me/' . $this->h(TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot')) . '?start=setup">Setup Video (click)</a>';
+            }
             $this->replyWithMenu($custom);
 
             return;
@@ -1116,9 +1128,49 @@ class TelegramBot
         $text = $heading . "\n\n"
             . 'Aapka Chat ID: <code>' . $this->h($this->telegramId) . "</code>\n"
             . $who . "\n\n"
-            . '🔗 <a href="https://kamlesh-vip-panel.onrender.com">KAMLESH VIP PANEL kholein</a>';
+            . '🔗 <a href="https://kamlesh-vip-panel.onrender.com">KAMLESH VIP PANEL kholein</a>' . "\n"
+            . '🎬 <a href="https://t.me/' . $this->h(TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot')) . '?start=setup">Setup Video (click)</a>';
 
         $this->replyWithMenu($text);
+    }
+
+    /**
+     * Send the setup video. Source is read from the km_bot_texts slot
+     * 'setup_video' (a Telegram file_id or a public URL), so it can be set
+     * from the panel without changing code.
+     */
+    private function sendSetupVideo(): void
+    {
+        $video = TelegramApi::envValue('SETUP_VIDEO', '');
+        if ($video === '') {
+            try {
+                $row = $this->db->table('km_bot_texts')->select('html')
+                    ->where('slot', 'setup_video')->get()->getRow();
+                if ($row && trim((string) $row->html) !== '') {
+                    $video = trim((string) $row->html);
+                }
+            } catch (\Throwable $e) { /* fallback below */ }
+        }
+
+        if ($video === '') {
+            $this->reply('🎬 Setup video abhi upload kiya jayega — thoda intezaar karein.');
+
+            return;
+        }
+
+        try {
+            $res = $this->api->sendVideo(
+                $this->chatId,
+                $video,
+                "🎬 <b>SETUP VIDEO</b>\n\nKAMLESH VIP PANEL setup step-by-step."
+            );
+            if (empty($res['ok'])) {
+                $this->reply('❌ Video bhejne me dikkat aayi. Owner se contact karein.');
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Telegram setup video failed: {message}', ['message' => $e->getMessage()]);
+            $this->reply('❌ Video abhi available nahi hai.');
+        }
     }
 
     private function prices(): void

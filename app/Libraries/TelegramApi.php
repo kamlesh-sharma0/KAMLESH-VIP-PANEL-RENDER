@@ -136,6 +136,21 @@ class TelegramApi
         ], $extra));
     }
 
+    /** Send a video by Telegram file_id or a public URL. */
+    public function sendVideo($chatId, string $video, string $caption = ''): array
+    {
+        $params = [
+            'chat_id' => $chatId,
+            'video'   => $video,
+            'supports_streaming' => true,
+        ];
+        if ($caption !== '') {
+            $params['caption'] = $caption;
+            $params['parse_mode'] = 'HTML';
+        }
+        return $this->call('sendVideo', $params);
+    }
+
     public function setWebhook(string $url, string $secret): array
     {
         return $this->call('setWebhook', [
