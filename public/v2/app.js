@@ -1232,6 +1232,10 @@ async function generateKeys(e) {
   const devices = Math.max(1, parseInt($("#genDevices").value || "1", 10));
   const count = Math.max(1, parseInt($("#genCount").value || "1", 10));
   const custom = ($("#genCustom").value || "").trim();
+  if (custom && (custom.length < 4 || custom.length > 19)) {
+    toast("Custom key 4 se 19 characters ke beech honi chahiye", "err");
+    return;
+  }
   const btn = e.target.querySelector('button[type="submit"]');
   if (btn) btn.disabled = true;
   try {
