@@ -437,11 +437,16 @@ if ($path === 'keys/generate' && $method === 'POST') {
     $count = (int) ($body['count'] ?? 1);
     $game = strtoupper(trim((string) ($body['game'] ?? 'PUBG'))) ?: 'PUBG';
     $uname = tokenUser() ?: 'srcwala1';
-    $prefix = $uname . 'x';
+    $custom = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($body['custom'] ?? '')));
+    $prefix = $custom !== '' ? $custom : $uname . 'x';
+    $days = (int) round($hours / 24);
+    $dayTag = $days >= 1 ? (string) $days . 'D' : ($hours . 'H');
     $made = [];
     $count = max(1, min($count, 1000)); // safety cap only; UI never blocks a count
     for ($i = 0; $i < $count; $i++) {
-        $key = $prefix . bin2hex(random_bytes(8));
+        // Format: NAME-DAYS-RANDOM (custom name + duration + 1 random word).
+        $rand = strtoupper(bin2hex(random_bytes(3)));
+        $key = $prefix . '-' . $dayTag . '-' . $rand;
         q("INSERT INTO keys_code (user_key, game, duration, max_devices, devices, status, registrator, created_at)
            VALUES ('" . esc($key) . "', '" . esc($game) . "', $hours, $devices, NULL, 1, '" . esc($uname) . "', NOW())");
         $made[] = $key;

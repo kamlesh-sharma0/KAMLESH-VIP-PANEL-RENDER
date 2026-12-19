@@ -1231,13 +1231,14 @@ async function generateKeys(e) {
   const game = $("#genGame").value || "PUBG";
   const devices = Math.max(1, parseInt($("#genDevices").value || "1", 10));
   const count = Math.max(1, parseInt($("#genCount").value || "1", 10));
+  const custom = ($("#genCustom").value || "").trim();
   const btn = e.target.querySelector('button[type="submit"]');
   if (btn) btn.disabled = true;
   try {
     // Save to the OLD database through the V2 API.
     const data = await api("/keys/generate", {
       method: "POST",
-      body: { duration: plan.hours || plan.duration, devices, count, game }
+      body: { duration: plan.hours || plan.duration, devices, count, game, custom }
     });
     const codes = (data && data.keys) || [];
     const newKeys = codes.map((code, i) => ({
