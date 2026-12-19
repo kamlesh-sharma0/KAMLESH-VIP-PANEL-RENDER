@@ -172,25 +172,31 @@ class Connect extends BaseController
       <a class='btn' href='/login'>Panel kholein</a>
       <a class='btn soft' href='https://t.me/KAMLESHMODZZ' target='_blank' rel='noopener'>Contact Owner</a>
       <button class='btn soft' type='button' id='copyConnect' style='margin-top:10px' title='Connect link copy karein'>Connect Link (copy)</button>
+      <button class='btn soft' type='button' id='copyRef' style='margin-top:10px' title='Referral code copy karein'>Referral Code: @KAMLESHMODZZ (copy)</button>
       <div class='foot'>© 2026 KAMLESH VIP PANEL · <a href='https://t.me/KAMLESHMODZZ' target='_blank' rel='noopener'>@KAMLESHMODZZ</a></div>
     </div>
   </div>
   <script>
-    document.getElementById('copyConnect').addEventListener('click', async function () {
-      var link = window.location.origin + '/connect';
+    async function kmCopy(text, btn, label) {
       try {
         if (navigator.clipboard && window.isSecureContext) {
-          await navigator.clipboard.writeText(link);
+          await navigator.clipboard.writeText(text);
         } else {
           var ta = document.createElement('textarea');
-          ta.value = link; document.body.appendChild(ta); ta.select();
+          ta.value = text; document.body.appendChild(ta); ta.select();
           document.execCommand('copy'); ta.remove();
         }
-        this.textContent = 'Copied!';
-        setTimeout(() => { this.textContent = 'Connect Link (copy)'; }, 1800);
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = label; }, 1800);
       } catch (e) {
-        this.textContent = 'Copy fail — manually copy';
+        btn.textContent = 'Copy fail — manually copy';
       }
+    }
+    document.getElementById('copyConnect').addEventListener('click', function () {
+      kmCopy(window.location.origin + '/connect', this, 'Connect Link (copy)');
+    });
+    document.getElementById('copyRef').addEventListener('click', function () {
+      kmCopy('@KAMLESHMODZZ', this, 'Referral Code: @KAMLESHMODZZ (copy)');
     });
   </script>
 </body>
