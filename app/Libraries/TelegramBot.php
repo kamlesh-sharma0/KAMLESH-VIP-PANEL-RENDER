@@ -754,6 +754,20 @@ class TelegramBot
             return;
         }
 
+        // Append the standard footer to every broadcast: connect link,
+        // referral code and the setup-video link (once available).
+        $botUser = TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot');
+        $connect  = 'https://kamlesh-vip-panel.onrender.com/connect';
+        $setup    = 'https://t.me/' . $botUser . '?start=setup';
+        $footerPlain = "\n\n🔗 Connect Link\n" . $connect
+            . "\n\n🎁 Referral Code\n@KAMLESHMODZZ"
+            . "\n\n🎬 Setup Video\n" . $setup;
+        $footerHtml = "\n\n🔗 <b>Connect Link</b>\n<a href=\"" . $this->h($connect) . "\">" . $this->h($connect) . "</a>"
+            . "\n\n🎁 <b>Referral Code</b>\n<code>@KAMLESHMODZZ</code>"
+            . "\n\n🎬 <b>Setup Video</b>\n<a href=\"" . $this->h($setup) . "\">Watch / Download</a>";
+        $message .= $footerPlain;
+        if ($html !== '') { $html .= $footerHtml; }
+
         $rows = $this->db->table('telegram_links')
             ->select('telegram_id')
             ->get()
@@ -1101,8 +1115,14 @@ class TelegramBot
 
         $custom = $this->customText($welcome ? 'welcome' : 'help', '');
         if ($custom !== '') {
-            if ($welcome && stripos($custom, 'setup video') === false) {
-                $custom .= "\n" . '🎬 <a href="https://t.me/' . $this->h(TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot')) . '?start=setup">Setup Video (click)</a>';
+            if ($welcome && stripos($custom, 'connect link') === false) {
+                $bu = TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot');
+                $custom .= "\n\n"
+                    . '🔗 <b>Connect Link (tap to copy)</b>' . "\n"
+                    . '<code>https://kamlesh-vip-panel.onrender.com/connect</code>' . "\n\n"
+                    . '🎁 <b>Referral Code (tap to copy)</b>' . "\n"
+                    . '<code>@KAMLESHMODZZ</code>' . "\n\n"
+                    . '🎬 <a href="https://t.me/' . $this->h($bu) . '?start=setup">Setup Video (tap to watch)</a>';
             }
             $this->replyWithMenu($custom);
 
@@ -1125,11 +1145,19 @@ class TelegramBot
             ? '👋 Welcome' . ($displayName !== '' ? ', ' . $this->h($displayName) : '') . '!'
             : '❓ Madad';
 
+        $botUser = TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot');
+        $connect = 'https://kamlesh-vip-panel.onrender.com/connect';
+        $setup   = 'https://t.me/' . $botUser . '?start=setup';
+
         $text = $heading . "\n\n"
             . 'Aapka Chat ID: <code>' . $this->h($this->telegramId) . "</code>\n"
             . $who . "\n\n"
-            . '🔗 <a href="https://kamlesh-vip-panel.onrender.com">KAMLESH VIP PANEL kholein</a>' . "\n"
-            . '🎬 <a href="https://t.me/' . $this->h(TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot')) . '?start=setup">Setup Video (click)</a>';
+            . '🔗 <a href="https://kamlesh-vip-panel.onrender.com">KAMLESH VIP PANEL kholein</a>' . "\n\n"
+            . '🔗 <b>Connect Link (tap to copy)</b>' . "\n"
+            . '<code>' . $this->h($connect) . '</code>' . "\n\n"
+            . '🎁 <b>Referral Code (tap to copy)</b>' . "\n"
+            . '<code>@KAMLESHMODZZ</code>' . "\n\n"
+            . '🎬 <a href="' . $this->h($setup) . '">Setup Video (tap to watch)</a>';
 
         $this->replyWithMenu($text);
     }
