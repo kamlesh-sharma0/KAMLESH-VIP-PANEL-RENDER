@@ -1152,7 +1152,7 @@ class TelegramBot
         $text = $heading . "\n\n"
             . 'Aapka Chat ID: <code>' . $this->h($this->telegramId) . "</code>\n"
             . $who . "\n\n"
-            . '🔗 <a href="https://kamlesh-vip-panel.onrender.com">KAMLESH VIP PANEL kholein</a>' . "\n\n"
+            . '🔗 <a href="https://kamlesh-vip-panel.onrender.com">PANNEL LINK</a>' . "\n\n"
             . '🔗 <b>Connect Link (tap to copy)</b>' . "\n"
             . '<code>' . $this->h($connect) . '</code>' . "\n\n"
             . '🎁 <b>Referral Code (tap to copy)</b>' . "\n"
