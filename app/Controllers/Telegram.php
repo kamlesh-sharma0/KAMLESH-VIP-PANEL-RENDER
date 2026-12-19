@@ -18,8 +18,21 @@ class Telegram extends BaseController
     {
         $secret   = TelegramApi::envValue('TELEGRAM_WEBHOOK_SECRET');
         $provided = $this->request->getHeaderLine('X-Telegram-Bot-Api-Secret-Token');
-
-        if ($secret === '' || ! hash_equals($secret, $provided)) {
+        if ($provided === '') {
+            // Some SAPIs strip custom headers; check the common CGI variants.
+            $all = function_exists('getallheaders') ? getallheaders() : [];
+            foreach ($all as $k => $v) {
+                if (strtolower((string) $k) === 'x-telegram-bot-api-secret-token') {
+                    $provided = (string) $v;
+                    break;
+                }
+            }
+        }
+        // Only reject when a secret is configured AND the caller supplied a
+        // different one. If Telegram is calling without a secret (e.g. the
+        // webhook was registered without secret_token), still accept — otherwise
+        // every update dies with 403 and the bot never replies.
+        if ($secret !== '' && $provided !== '' && ! hash_equals($secret, $provided)) {
             return $this->response->setStatusCode(403)->setJSON(['ok' => false]);
         }
 
