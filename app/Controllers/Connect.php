@@ -171,9 +171,28 @@ class Connect extends BaseController
       <p class='tag'>Aapka account KAMLESH VIP PANEL se connected ho gaya hai. Key aur device manage karne ke liye panel kholein ya madad ke liye owner se contact karein.</p>
       <a class='btn' href='/login'>Panel kholein</a>
       <a class='btn soft' href='https://t.me/KAMLESHMODZZ' target='_blank' rel='noopener'>Contact Owner</a>
+      <button class='btn soft' type='button' id='copyConnect' style='margin-top:10px' title='Connect link copy karein'>Connect Link (copy)</button>
       <div class='foot'>© 2026 KAMLESH VIP PANEL · <a href='https://t.me/KAMLESHMODZZ' target='_blank' rel='noopener'>@KAMLESHMODZZ</a></div>
     </div>
   </div>
+  <script>
+    document.getElementById('copyConnect').addEventListener('click', async function () {
+      var link = window.location.origin + '/connect';
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(link);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = link; document.body.appendChild(ta); ta.select();
+          document.execCommand('copy'); ta.remove();
+        }
+        this.textContent = 'Copied!';
+        setTimeout(() => { this.textContent = 'Connect Link (copy)'; }, 1800);
+      } catch (e) {
+        this.textContent = 'Copy fail — manually copy';
+      }
+    });
+  </script>
 </body>
 </html>";
             $this->response->setJSON($nata);
