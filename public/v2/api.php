@@ -190,9 +190,9 @@ if ($path === 'bootstrap') {
         elseif ($age < 3600) { $created = floor($age / 60) . ' min ago'; }
         elseif ($age < 86400) { $created = floor($age / 3600) . ' hours ago'; }
         else { $created = floor($age / 86400) . ' days ago'; }
-        // Expiry clock: stored value, else created_at + duration (old NULL keys).
+        // Timer starts only when the first device connects (expired_date set
+        // by the connect endpoint). Until then: Not Started.
         $expireAt = ! empty($k['expired_date']) ? strtotime((string) $k['expired_date']) : 0;
-        if ($expireAt <= 0 && $createdAt > 0) { $expireAt = $createdAt + $hrs * 3600; }
         $expiryLabel = $expireAt > 0 ? date('H:i d/m/y', $expireAt) : 'Not Started';
         $keyList[] = [
             'id' => $k['user_key'],
@@ -487,9 +487,8 @@ if ($path === 'keys/generate' && $method === 'POST') {
                 $key = $uname . '-' . $dayTag . '-' . $rand;
             } while (one("SELECT id_keys FROM keys_code WHERE user_key = '" . esc($key) . "' LIMIT 1"));
         }
-        $expiry = date('Y-m-d H:i:s', time() + $hours * 3600);
         q("INSERT INTO keys_code (user_key, game, duration, max_devices, devices, status, expired_date, registrator, created_at)
-           VALUES ('" . esc($key) . "', '" . esc($game) . "', $hours, $devices, NULL, 1, '" . esc($expiry) . "', '" . esc($uname) . "', NOW())");
+           VALUES ('" . esc($key) . "', '" . esc($game) . "', $hours, $devices, NULL, 1, NULL, '" . esc($uname) . "', NOW())");
         $made[] = $key;
     }
     j(['ok' => true, 'keys' => $made]);
