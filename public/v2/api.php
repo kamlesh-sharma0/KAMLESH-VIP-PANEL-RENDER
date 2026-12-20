@@ -53,6 +53,27 @@ function oldHash(string $password): string
 {
     return md5('XquxmymXDtWRA66D' . $password);
 }
+// Panel se banaye gaye Telegram bots (DB me persist — refresh par nahi gayab).
+function panelBotsTable(): void
+{
+    q("CREATE TABLE IF NOT EXISTS panel_bots (
+         id SERIAL PRIMARY KEY,
+         name VARCHAR(64) NOT NULL DEFAULT 'Bot',
+         username VARCHAR(64) NOT NULL DEFAULT '',
+         token TEXT NOT NULL,
+         chat_id VARCHAR(32) NOT NULL DEFAULT '',
+         note VARCHAR(128) NOT NULL DEFAULT '',
+         status VARCHAR(16) NOT NULL DEFAULT 'active',
+         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+       )");
+}
+function isPanelBoss(): bool
+{
+    $u = tokenUser();
+    if (! $u) { return false; }
+    $row = one("SELECT level FROM users WHERE username = '" . esc($u) . "' LIMIT 1");
+    return $row && (int) ($row['level'] ?? 3) <= 2;
+}
 function tokenUser(): ?string
 {
     $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
@@ -278,6 +299,22 @@ if ($path === 'bootstrap') {
     // Telegram link (old table) for this user.
     $tg = one("SELECT telegram_id FROM telegram_links WHERE id_users = " . (int) $user['id_users'] . " LIMIT 1");
 
+    // Panel se create kiye gaye bots — DB se, taaki refresh ke baad bhi rahein.
+    panelBotsTable();
+    $botList = [];
+    foreach (rows("SELECT id, name, username, token, chat_id, note, status, created_at FROM panel_bots ORDER BY id DESC") as $b) {
+        $botList[] = [
+            'id' => (int) $b['id'],
+            'name' => (string) $b['name'],
+            'username' => (string) $b['username'],
+            'token' => (string) $b['token'],
+            'chatId' => (string) $b['chat_id'],
+            'note' => (string) $b['note'],
+            'status' => (string) $b['status'],
+            'created' => (string) $b['created_at'],
+        ];
+    }
+
     // Saved UI state (announcement/branding) from old DB, if any.
     $savedUi = [];
     $sv = one("SELECT setting_value FROM v2_settings WHERE setting_key = 'ui_state' LIMIT 1");
@@ -301,7 +338,7 @@ if ($path === 'bootstrap') {
         'keys' => $keyList,
         'users' => $userList,
         'refs' => $refList,
-        'bots' => [],
+        'bots' => $botList,
     ];
 
     // Persisted announcement/branding wins over defaults.
@@ -321,6 +358,63 @@ if ($path === 'bootstrap') {
             'saldo' => (int) $user['saldo'],
         ],
     ]);
+}
+
+// ---------------- panel bots (create/edit/delete/connect — persisted in DB) ----------------
+panelBotsTable();
+
+if ($path === 'bots' && $method === 'POST') {
+    if (! isPanelBoss()) { j(['error' => 'Owner/admin access required'], 403); }
+    $name = trim((string) ($body['name'] ?? '')) ?: 'Bot';
+    $username = trim((string) ($body['username'] ?? ''));
+    $token = trim((string) ($body['token'] ?? ''));
+    $chatId = trim((string) ($body['chatId'] ?? ''));
+    $note = trim((string) ($body['note'] ?? ''));
+    if (! preg_match('/^\d+:[A-Za-z0-9_-]+$/', $token)) { j(['error' => 'Valid bot token required'], 400); }
+    if (! preg_match('/^\d{5,20}$/', $chatId)) { j(['error' => 'Valid owner Chat ID required'], 400); }
+    $ok = q("INSERT INTO panel_bots (name, username, token, chat_id, note, status)
+             VALUES ('" . esc($name) . "', '" . esc($username) . "', '" . esc($token) . "', '" . esc($chatId) . "', '" . esc($note) . "', 'active')");
+    if (! $ok) { j(['error' => 'Failed to create bot'], 500); }
+    $row = one("SELECT MAX(id) AS n FROM panel_bots");
+    j(['ok' => true, 'id' => (int) ($row['n'] ?? 0)]);
+}
+
+if (preg_match('~^bots/(\d+)$~', $path, $m) && $method === 'PATCH') {
+    if (! isPanelBoss()) { j(['error' => 'Owner/admin access required'], 403); }
+    $id = (int) $m[1];
+    $b = one("SELECT * FROM panel_bots WHERE id = $id LIMIT 1");
+    if (! $b) { j(['error' => 'Bot not found'], 404); }
+    $name = trim((string) ($body['name'] ?? $b['name'])) ?: 'Bot';
+    $username = trim((string) ($body['username'] ?? $b['username']));
+    $token = trim((string) ($body['token'] ?? $b['token']));
+    $chatId = trim((string) ($body['chatId'] ?? $b['chat_id']));
+    $note = trim((string) ($body['note'] ?? $b['note']));
+    $status = ($body['status'] ?? $b['status']) === 'stopped' ? 'stopped' : 'active';
+    q("UPDATE panel_bots SET name='" . esc($name) . "', username='" . esc($username) . "', token='" . esc($token) . "', chat_id='" . esc($chatId) . "', note='" . esc($note) . "', status='" . esc($status) . "' WHERE id = $id");
+    j(['ok' => true]);
+}
+
+if (preg_match('~^bots/(\d+)$~', $path, $m) && $method === 'DELETE') {
+    if (! isPanelBoss()) { j(['error' => 'Owner/admin access required'], 403); }
+    q("DELETE FROM panel_bots WHERE id = " . (int) $m[1]);
+    j(['ok' => true]);
+}
+
+if ($path === 'bots/connect' && $method === 'POST') {
+    if (! isPanelBoss()) { j(['error' => 'Owner/admin access required'], 403); }
+    $id = (int) ($body['botId'] ?? 0);
+    $b = one("SELECT * FROM panel_bots WHERE id = $id LIMIT 1");
+    if (! $b) { j(['error' => 'Bot not found'], 404); }
+    $token = trim((string) ($body['token'] ?? $b['token']));
+    $chatId = trim((string) ($body['chatId'] ?? $b['chat_id']));
+    if (! preg_match('/^\d+:[A-Za-z0-9_-]+$/', $token)) { j(['error' => 'Valid bot token required'], 400); }
+    $ctx = stream_context_create(['http' => ['timeout' => 15], 'ssl' => ['verify_peer' => false, 'verify_peer_name' => false]]);
+    $raw = @file_get_contents('https://api.telegram.org/bot' . $token . '/getMe', false, $ctx);
+    $tg = $raw ? json_decode($raw, true) : null;
+    if (! $tg || empty($tg['ok'])) { j(['error' => 'Telegram token invalid / unreachable'], 400); }
+    $tgUser = $tg['result']['username'] ?? '';
+    q("UPDATE panel_bots SET token='" . esc($token) . "', chat_id='" . esc($chatId) . "', username='" . esc($tgUser) . "', status='active' WHERE id = $id");
+    j(['ok' => true, 'username' => $tgUser]);
 }
 
 // ---------------- telegram connect (old table, old flow) ----------------

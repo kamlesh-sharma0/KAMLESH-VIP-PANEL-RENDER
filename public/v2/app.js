@@ -677,41 +677,56 @@ function addBotModal(editId) {
   };
   $("#doAddBot").addEventListener("click", async () => {
     const data = collect(); if (!data) return;
-    if (editing) {
-      Object.assign(editing, data);
-      save(); renderBots(); closeModal(); toast("Bot updated");
-      // auto connect after save
-      try { await api("/bots/connect", { method: "POST", body: { botId: String(editing.id), token: editing.token, chatId: editing.chatId } }); toast("Bot connected"); } catch (e) { toast("Saved, connect failed: " + e.message, "err"); }
-    } else {
-      const bot = { id: Date.now(), ...data, status: "active", created: "Just now" };
-      state.bots.unshift(bot);
-      save(); renderBots(); closeModal(); toast("Bot created");
-      try { await api("/bots/connect", { method: "POST", body: { botId: String(bot.id), token: bot.token, chatId: bot.chatId } }); toast("Bot connected"); } catch (e) { toast("Saved, connect failed: " + e.message, "err"); }
-    }
+    const addBtn = $("#doAddBot"); addBtn.disabled = true;
+    try {
+      let botId;
+      if (editing) {
+        await api("/bots/" + editing.id, { method: "PATCH", body: data });
+        botId = editing.id;
+        toast("Bot updated");
+      } else {
+        const res = await api("/bots", { method: "POST", body: data });
+        botId = res.id;
+        toast("Bot created");
+      }
+      await refreshFromServer(); closeModal();
+      try {
+        await api("/bots/connect", { method: "POST", body: { botId: String(botId), token: data.token, chatId: data.chatId } });
+        await refreshFromServer(); toast("Bot connected");
+      } catch (e) { toast("Saved, connect failed: " + e.message, "err"); }
+    } catch (err) { toast(err.message || "Bot save failed", "err"); }
+    finally { addBtn.disabled = false; }
   });
   const cb = $("#doConnectBot");
   if (cb) cb.addEventListener("click", async () => {
     const data = collect(); if (!data || !editing) return;
-    Object.assign(editing, data); save(); renderBots();
     cb.disabled = true;
-    try { await api("/bots/connect", { method: "POST", body: { botId: String(editing.id), token: editing.token, chatId: editing.chatId } }); toast("Bot connected"); }
-    catch (e) { toast(e.message, "err"); }
-    cb.disabled = false;
+    try {
+      await api("/bots/" + editing.id, { method: "PATCH", body: data });
+      await api("/bots/connect", { method: "POST", body: { botId: String(editing.id), token: data.token, chatId: data.chatId } });
+      await refreshFromServer(); closeModal(); toast("Bot connected");
+    } catch (e) { toast(e.message || "Connect failed", "err"); }
+    finally { cb.disabled = false; }
   });
 }
 
-function handleBotAction(act, id) {
+async function handleBotAction(act, id) {
   const b = (state.bots || []).find(x => x.id === id);
   if (!b) return;
   if (act === "edit-bot") { addBotModal(id); return; }
   if (act === "toggle-bot") {
-    b.status = b.status === "active" ? "stopped" : "active";
-    save(); renderBots();
-    toast(b.status === "active" ? "Bot started" : "Bot stopped");
+    const next = b.status === "active" ? "stopped" : "active";
+    try {
+      await api("/bots/" + id, { method: "PATCH", body: { status: next } });
+      await refreshFromServer();
+      toast(next === "active" ? "Bot started" : "Bot stopped");
+    } catch (e) { toast(e.message || "Update failed", "err"); }
   } else if (act === "delete-bot") {
-    confirmDialog("Delete bot?", `${esc(b.name)} will be removed.`, "Delete", () => {
-      state.bots = state.bots.filter(x => x.id !== id);
-      save(); renderBots(); toast("Bot deleted");
+    confirmDialog("Delete bot?", `${esc(b.name)} will be removed.`, "Delete", async () => {
+      try {
+        await api("/bots/" + id, { method: "DELETE" });
+        await refreshFromServer(); toast("Bot deleted");
+      } catch (e) { toast(e.message || "Delete failed", "err"); }
     }, true);
   }
 }
