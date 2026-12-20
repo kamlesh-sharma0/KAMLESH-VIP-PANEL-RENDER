@@ -1649,7 +1649,6 @@ function openTelegramPage(e) {
   if (e) e.preventDefault();
   try { go("bots"); } catch (err) { console.warn('bot board:', err); }
 }
-$("#tgFab").addEventListener("click", openTelegramPage);
 $("#botNavBtn").addEventListener("click", openTelegramPage);
 
 // Own username / full name edit (same old DB).

@@ -408,13 +408,35 @@ if ($path === 'bots/connect' && $method === 'POST') {
     $token = trim((string) ($body['token'] ?? $b['token']));
     $chatId = trim((string) ($body['chatId'] ?? $b['chat_id']));
     if (! preg_match('/^\d+:[A-Za-z0-9_-]+$/', $token)) { j(['error' => 'Valid bot token required'], 400); }
-    $ctx = stream_context_create(['http' => ['timeout' => 15], 'ssl' => ['verify_peer' => false, 'verify_peer_name' => false]]);
-    $raw = @file_get_contents('https://api.telegram.org/bot' . $token . '/getMe', false, $ctx);
+
+    // Full Telegram setup: register webhook pointing to our bot engine, like the loader board.
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? 'kamlesh-vip.onrender.com');
+    $scheme = ! empty($_SERVER['HTTP_X_FORWARDED_PROTO']) ? (string) $_SERVER['HTTP_X_FORWARDED_PROTO'] : 'https';
+    $webhook = $scheme . '://' . $host . '/v2/bot.php?bot_id=' . rawurlencode((string) $id);
+    $ch = curl_init('https://api.telegram.org/bot' . $token . '/setWebhook');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode([
+            'url' => $webhook,
+            'drop_pending_updates' => true,
+            'allowed_updates' => ['message', 'callback_query'],
+        ]),
+        CURLOPT_TIMEOUT => 15,
+    ]);
+    $raw = curl_exec($ch);
+    $err = curl_error($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
     $tg = $raw ? json_decode($raw, true) : null;
-    if (! $tg || empty($tg['ok'])) { j(['error' => 'Telegram token invalid / unreachable'], 400); }
+    if (! $tg || empty($tg['ok'])) {
+        $desc = $tg['description'] ?? ($err ?: 'Telegram API error');
+        j(['error' => 'Bot connect failed: ' . $desc], 422);
+    }
     $tgUser = $tg['result']['username'] ?? '';
     q("UPDATE panel_bots SET token='" . esc($token) . "', chat_id='" . esc($chatId) . "', username='" . esc($tgUser) . "', status='active' WHERE id = $id");
-    j(['ok' => true, 'username' => $tgUser]);
+    j(['ok' => true, 'username' => $tgUser, 'webhook' => $webhook]);
 }
 
 // ---------------- telegram connect (old table, old flow) ----------------
