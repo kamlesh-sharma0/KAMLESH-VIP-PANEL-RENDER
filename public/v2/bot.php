@@ -816,6 +816,7 @@ function kvl_bot_webhook(): void
         $bot=$st->fetch(PDO::FETCH_ASSOC) ?: null;
     }
     if (isset($_GET['dbg'])) { kvl_json(['ok'=>true,'dbg'=>['body'=>$body,'botId'=>$botId,'bot'=>$bot,'host'=>($_SERVER['HTTP_HOST'] ?? '')]]); }
+    if (isset($_GET['dbglink'])) { $lid=(string)$_GET['dbglink']; $lrow=null; try { $z=$pdo->prepare('SELECT * FROM telegram_links WHERE telegram_id=? LIMIT 1'); $z->execute([$lid]); $lrow=$z->fetch(PDO::FETCH_ASSOC); } catch (Throwable $e) { $lrow=['err'=>$e->getMessage()]; } kvl_json(['ok'=>true,'chatId'=>$lid,'row'=>$lrow,'linked'=>kvl_bot_linked_user($lid)]); }
     if(!is_array($bot) || ($bot['status'] ?? 'active') !== 'active') { kvl_json(['ok'=>true]); return; }
     $token = trim((string)($bot['token'] ?? '')); $ownerChat = trim((string)($bot['chatId'] ?? $bot['chatid'] ?? ''));
     if($token==='' || $ownerChat==='') { kvl_json(['ok'=>true]); return; }
