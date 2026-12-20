@@ -291,9 +291,11 @@ function kvl_bot_add_user_by_chat(string $chatId, int $saldo, array $actor): arr
     $now = gmdate('Y-m-d H:i:s');
     if ($linkedId > 0) {
         $u = $pdo->prepare('SELECT username FROM users WHERE id_users=? LIMIT 1'); $u->execute([$linkedId]);
-        $name = (string)($u->fetchColumn() ?: ('tg'.$chatId));
-        $pdo->prepare('UPDATE users SET saldo=GREATEST(0,COALESCE(saldo,0)+?), status=1 WHERE id_users=?')->execute([$saldo,$linkedId]);
-        return ['ok'=>true,'username'=>$name,'id'=>$linkedId,'existing'=>true];
+        $name = (string)$u->fetchColumn();
+        if ($name !== '') {
+            $pdo->prepare('UPDATE users SET saldo=GREATEST(0,COALESCE(saldo,0)+?), status=1 WHERE id_users=?')->execute([$saldo,$linkedId]);
+            return ['ok'=>true,'username'=>$name,'id'=>$linkedId,'existing'=>true];
+        }
     }
     $base = 'tg'.substr($chatId, -12);
     if (strlen($base) < 4) $base = 'TGUSER';
@@ -315,10 +317,19 @@ function kvl_bot_add_user_by_chat(string $chatId, int $saldo, array $actor): arr
     }
     $q = $pdo->prepare('SELECT id_users FROM users WHERE username=? LIMIT 1'); $q->execute([$username]);
     $uid = (int)$q->fetchColumn();
-    try { $pdo->prepare("INSERT INTO kvl_users (username,fullname,email,password_hash,role,status,saldo,created_at,created_by) VALUES (?,?,?,?,'reseller',1,?,?,?)")
-        ->execute([$username,$username,'',password_hash(bin2hex(random_bytes(12)),PASSWORD_DEFAULT),$saldo,$now,(int)($actor['id']??0)]); } catch (Throwable $e) {}
+    $ph = password_hash(bin2hex(random_bytes(12)),PASSWORD_DEFAULT);
+    try { $pdo->prepare("INSERT INTO kvl_users (id,username,fullname,email,password_hash,role,status,saldo,created_at,created_by) VALUES (?,?,?,?,?,'reseller',1,?,?,?)")
+        ->execute([$uid,$username,$username,'',$ph,$saldo,$now,(int)($actor['id']??0)]); }
+    catch (Throwable $e) {
+        try { $pdo->prepare("INSERT INTO kvl_users (username,fullname,email,password_hash,role,status,saldo,created_at,created_by) VALUES (?,?,?,?,'reseller',1,?,?,?)")
+            ->execute([$username,$username,'',$ph,$saldo,$now,(int)($actor['id']??0)]); } catch (Throwable $e2) {}
+    }
     try { $pdo->prepare('INSERT INTO telegram_links (telegram_id,id_users,username,linked_at) VALUES (?,?,?,?)')
-        ->execute([$chatId,$uid,$username,$now]); } catch (Throwable $e) {}
+        ->execute([$chatId,$uid,$username,$now]); }
+    catch (Throwable $e) {
+        try { $pdo->prepare('UPDATE telegram_links SET id_users=?, username=?, linked_at=? WHERE telegram_id=?')
+            ->execute([$uid,$username,$now,$chatId]); } catch (Throwable $e2) {}
+    }
     return ['ok'=>true,'username'=>$username,'id'=>$uid];
 }
 
@@ -816,7 +827,6 @@ function kvl_bot_webhook(): void
         $bot=$st->fetch(PDO::FETCH_ASSOC) ?: null;
     }
     if (isset($_GET['dbg'])) { kvl_json(['ok'=>true,'dbg'=>['body'=>$body,'botId'=>$botId,'bot'=>$bot,'host'=>($_SERVER['HTTP_HOST'] ?? '')]]); }
-    if (isset($_GET['dbglink'])) { $lid=(string)$_GET['dbglink']; $lrow=null; try { $z=$pdo->prepare('SELECT * FROM telegram_links WHERE telegram_id=? LIMIT 1'); $z->execute([$lid]); $lrow=$z->fetch(PDO::FETCH_ASSOC); } catch (Throwable $e) { $lrow=['err'=>$e->getMessage()]; } kvl_json(['ok'=>true,'chatId'=>$lid,'row'=>$lrow,'linked'=>kvl_bot_linked_user($lid)]); }
     if(!is_array($bot) || ($bot['status'] ?? 'active') !== 'active') { kvl_json(['ok'=>true]); return; }
     $token = trim((string)($bot['token'] ?? '')); $ownerChat = trim((string)($bot['chatId'] ?? $bot['chatid'] ?? ''));
     if($token==='' || $ownerChat==='') { kvl_json(['ok'=>true]); return; }
