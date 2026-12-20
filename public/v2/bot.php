@@ -657,15 +657,15 @@ function kvl_bot_webhook(): void
     $pdo = kvl_db();
     $bot=null;
     if($botId!==''){
-        $st=$pdo->prepare("SELECT id,name,username,token,chat_id AS chatId,note,status FROM panel_bots WHERE id=? LIMIT 1");
+        $st=$pdo->prepare("SELECT id,name,username,token,chat_id AS \"chatId\",note,status FROM panel_bots WHERE id=? LIMIT 1");
         $st->execute([$botId]); $bot=$st->fetch(PDO::FETCH_ASSOC) ?: null;
     } else {
-        $st=$pdo->query("SELECT id,name,username,token,chat_id AS chatId,note,status FROM panel_bots WHERE status='active' ORDER BY id DESC LIMIT 1");
+        $st=$pdo->query("SELECT id,name,username,token,chat_id AS \"chatId\",note,status FROM panel_bots WHERE status='active' ORDER BY id DESC LIMIT 1");
         $bot=$st->fetch(PDO::FETCH_ASSOC) ?: null;
     }
     if (isset($_GET['dbg'])) { kvl_json(['ok'=>true,'dbg'=>['body'=>$body,'botId'=>$botId,'bot'=>$bot,'host'=>($_SERVER['HTTP_HOST'] ?? '')]]); }
     if(!is_array($bot) || ($bot['status'] ?? 'active') !== 'active') { kvl_json(['ok'=>true]); return; }
-    $token = trim((string)($bot['token'] ?? '')); $ownerChat = trim((string)($bot['chatId'] ?? ''));
+    $token = trim((string)($bot['token'] ?? '')); $ownerChat = trim((string)($bot['chatId'] ?? $bot['chatid'] ?? ''));
     if($token==='' || $ownerChat==='') { kvl_json(['ok'=>true]); return; }
 
     // callback
