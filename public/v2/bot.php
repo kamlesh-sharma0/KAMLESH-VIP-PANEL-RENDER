@@ -580,13 +580,7 @@ function kvl_bot_handle_owner_command(string $token, string $chatId, string $tex
             if (preg_match('/\b(\d{1,3})\b/', $text, $m)) $devices = max(1,(int)$m[1]);
             $hours = (int)($state['hours'] ?? 24);
             $name = (string)($state['name'] ?? 'USER');
-            $plan = kvl_bot_find_plan_by_hours($hours);
-            $durCode = $plan ? preg_replace('/[^A-Z0-9]/','', strtoupper((string)$plan['label'])) : ($hours.'H');
-            $nameCode = preg_replace('/[^A-Za-z0-9]/','', $name);
-            if ($nameCode==='') $nameCode='USER';
-            $rand = strtoupper(substr(bin2hex(random_bytes(3)),0,6));
-            $code = substr($nameCode,0,12) . $durCode . $rand;
-            $res = kvl_bot_make_key($owner, $hours, $devices, 'BGMI', $code);
+            $res = kvl_bot_make_key($owner, $hours, $devices, 'BGMI');
             kvl_bot_state_set($chatId,null);
             if (!empty($res['ok'])) {
                 // refresh owner balance
@@ -675,10 +669,7 @@ function kvl_bot_handle_owner_command(string $token, string $chatId, string $tex
         $devices = $shortPair ? $pairDevices : kvl_bot_parse_devices($text);
         if ($devices < 1) $devices = 1;
         $name = 'USER';
-        $plan = kvl_bot_find_plan_by_hours($hours);
-        $durCode = $plan ? preg_replace('/[^A-Z0-9]/','', strtoupper((string)$plan['label'])) : ($hours.'H');
-        $code = substr($name,0,12) . $durCode . strtoupper(substr(bin2hex(random_bytes(3)),0,6));
-        $res = kvl_bot_make_key($owner, $hours, $devices, 'BGMI', $code);
+        $res = kvl_bot_make_key($owner, $hours, $devices, 'BGMI');
         if (!empty($res['ok'])) {
             $fresh = kvl_bot_refresh_user($owner);
             kvl_bot_send($token,$chatId,kvl_bot_key_success_text($res,$fresh,'BGMI'));
@@ -769,10 +760,7 @@ function kvl_bot_handle_linked_user_command(string $token, string $chatId, strin
     if ($hours !== null && ($looksLikeKey || $shortPair || preg_match('/\b(\d+)\b/', $text))) {
         $devices = $shortPair ? $pairDevices : kvl_bot_parse_devices($text);
         if ($devices < 1) $devices = 1;
-        $plan = kvl_bot_find_plan_by_hours($hours);
-        $durCode = $plan ? preg_replace('/[^A-Z0-9]/','', strtoupper((string)$plan['label'])) : ($hours.'H');
-        $code = substr(preg_replace('/[^A-Za-z0-9]/','',(string)$user['username']),0,12) . $durCode . strtoupper(substr(bin2hex(random_bytes(3)),0,6));
-        $res = kvl_bot_make_key($user, $hours, $devices, 'BGMI', $code);
+        $res = kvl_bot_make_key($user, $hours, $devices, 'BGMI');
         if (!empty($res['ok'])) {
             kvl_bot_send($token,$chatId,kvl_bot_key_success_text($res,kvl_bot_refresh_user($user),'BGMI'));
         } else {
@@ -815,10 +803,7 @@ function kvl_bot_handle_linked_state(string $token, string $chatId, string $text
         if (preg_match('/\b(\d{1,3})\b/',$text,$m)) $devices = max(1,(int)$m[1]);
         if ($devices < 1) $devices = 1;
         $hours=(int)($state['hours'] ?? 24); $name=(string)($state['name'] ?? 'USER');
-        $plan=kvl_bot_find_plan_by_hours($hours); $durCode=$plan?preg_replace('/[^A-Z0-9]/','',strtoupper((string)$plan['label'])):($hours.'H');
-        $nameCode=preg_replace('/[^A-Za-z0-9]/','',$name); if($nameCode==='') $nameCode='USER';
-        $code=substr($nameCode,0,12).$durCode.strtoupper(substr(bin2hex(random_bytes(3)),0,6));
-        $res=kvl_bot_make_key($user,$hours,$devices,'BGMI',$code); kvl_bot_state_set($chatId,null);
+        $res=kvl_bot_make_key($user,$hours,$devices,'BGMI'); kvl_bot_state_set($chatId,null);
         if(!empty($res['ok'])) kvl_bot_send($token,$chatId,kvl_bot_key_success_text($res,kvl_bot_refresh_user($user),'BGMI'));
         else kvl_bot_send($token,$chatId,"❌ ".kvl_bot_h($res['error'] ?? 'FAILED'));
         return null;
@@ -894,10 +879,7 @@ function kvl_bot_webhook(): void
         }
         if ($isOwnerChat && $owner && preg_match('/^gdev:(\d+)$/', $data, $m)) {
             $state=kvl_bot_state_get((string)$chatId); $hours=(int)($state['hours'] ?? 24); $devices=max(1,(int)$m[1]); $name=(string)($state['name'] ?? 'USER');
-            $plan=kvl_bot_find_plan_by_hours($hours); $durCode=$plan?preg_replace('/[^A-Z0-9]/','', strtoupper((string)$plan['label'])):($hours.'H');
-            $nameCode=preg_replace('/[^A-Za-z0-9]/','',$name); if($nameCode==='') $nameCode='USER';
-            $rand=strtoupper(substr(bin2hex(random_bytes(3)),0,6)); $code=substr($nameCode,0,12).$durCode.$rand;
-            $res=kvl_bot_make_key($owner,$hours,$devices,'BGMI',$code); kvl_bot_state_set((string)$chatId,null);
+            $res=kvl_bot_make_key($owner,$hours,$devices,'BGMI'); kvl_bot_state_set((string)$chatId,null);
             if(!empty($res['ok'])) { $fresh=kvl_bot_refresh_user($owner); kvl_bot_send($token,$chatId,kvl_bot_key_success_text($res,$fresh,'BGMI')); }
             else kvl_bot_send($token,$chatId,"❌ ".kvl_bot_h($res['error'] ?? 'FAILED'));
             kvl_json(['ok'=>true]); return;
@@ -956,10 +938,7 @@ function kvl_bot_webhook(): void
             }
             if (preg_match('/^gdev:(\d+)$/', $data, $m)) {
                 $st=kvl_bot_state_get((string)$chatId); $hours=(int)($st['hours'] ?? 24); $devices=max(1,(int)$m[1]); $name=(string)($st['name'] ?? 'USER');
-                $plan=kvl_bot_find_plan_by_hours($hours); $durCode=$plan?preg_replace('/[^A-Z0-9]/','',strtoupper((string)$plan['label'])):($hours.'H');
-                $nameCode=preg_replace('/[^A-Za-z0-9]/','',$name); if($nameCode==='') $nameCode='USER';
-                $code=substr($nameCode,0,12).$durCode.strtoupper(substr(bin2hex(random_bytes(3)),0,6));
-                $res=kvl_bot_make_key($linked,$hours,$devices,'BGMI',$code); kvl_bot_state_set((string)$chatId,null);
+                $res=kvl_bot_make_key($linked,$hours,$devices,'BGMI'); kvl_bot_state_set((string)$chatId,null);
                 if(!empty($res['ok'])) kvl_bot_send($token,$chatId,kvl_bot_key_success_text($res,kvl_bot_refresh_user($linked),'BGMI'));
                 else kvl_bot_send($token,$chatId,"❌ ".kvl_bot_h($res['error'] ?? 'FAILED'));
                 kvl_json(['ok'=>true]); return;
