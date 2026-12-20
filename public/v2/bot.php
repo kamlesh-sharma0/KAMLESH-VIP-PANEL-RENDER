@@ -444,6 +444,31 @@ function kvl_bot_del_user(string $text): string
     return $st->rowCount() ? "✅ USER DELETED: <code>".kvl_bot_h($username)."</code>" : "❌ USER NOT FOUND";
 }
 
+function kvl_bot_find_chat_by_username(string $name): ?string
+{
+    $name = trim(ltrim(trim($name), '@'));
+    if ($name === '') return null;
+    $pdo = kvl_db();
+    try {
+        $st = $pdo->prepare('SELECT telegram_id FROM telegram_links WHERE LOWER(username)=LOWER(?) LIMIT 1');
+        $st->execute([$name]);
+        $id = $st->fetchColumn();
+        if ($id !== false && (string)$id !== '') return (string)$id;
+    } catch (Throwable $e) {}
+    try {
+        $st = $pdo->prepare('SELECT id_users FROM users WHERE LOWER(username)=LOWER(?) LIMIT 1');
+        $st->execute([$name]);
+        $uid = (int)$st->fetchColumn();
+        if ($uid > 0) {
+            $st2 = $pdo->prepare('SELECT telegram_id FROM telegram_links WHERE id_users=? LIMIT 1');
+            $st2->execute([$uid]);
+            $id = $st2->fetchColumn();
+            if ($id !== false && (string)$id !== '') return (string)$id;
+        }
+    } catch (Throwable $e) {}
+    return null;
+}
+
 function kvl_bot_state_get(string $chatId): array { $all=kvl_bot_get_json_setting('bot_states',[]); $v=$all[$chatId] ?? []; return is_array($v)?$v:[]; }
 function kvl_bot_state_set(string $chatId, ?array $state): void { $all=kvl_bot_get_json_setting('bot_states',[]); if($state===null||$state===[]) unset($all[$chatId]); else $all[$chatId]=$state; kvl_bot_save_json_setting('bot_states',$all); }
 function kvl_bot_remember_chat(string $chatId, string $name): void {
@@ -622,6 +647,22 @@ function kvl_bot_handle_owner_command(string $token, string $chatId, string $tex
 
     if ($lower === '/start' || $lower === 'help' || $lower === 'menu') {
         kvl_bot_send_pin($token, $chatId, kvl_bot_help_text(true, $fromName ?: (string)($owner['fullname'] ?: 'Owner'), $chatId), ['reply_markup'=>kvl_bot_keyboard(true)]);
+        return true;
+    }
+    // Owner bhejta hai username -> uska linked Chat ID bata do.
+    $lookupName = '';
+    if (preg_match('/^\/?(?:chatid|find|user)\s+([A-Za-z0-9_@]{3,30})$/iu', trim($text), $lm)) {
+        $lookupName = ltrim($lm[1], '@');
+    } elseif (preg_match('/^(?=.*[A-Za-z])[A-Za-z0-9_@]{3,30}$/u', trim($text))) {
+        $lookupName = ltrim(trim($text), '@');
+    }
+    if ($lookupName !== '') {
+        $foundChat = kvl_bot_find_chat_by_username($lookupName);
+        if ($foundChat !== null) {
+            kvl_bot_send($token,$chatId,"🆔 <b>CHAT ID MIL GAYA</b>\n━━━━━━━━━━━━━━━━━━━━\n👤 Username: <code>".kvl_bot_h($lookupName)."</code>\n🆔 Chat ID: <code>".kvl_bot_h($foundChat)."</code>\n━━━━━━━━━━━━━━━━━━━━");
+        } else {
+            kvl_bot_send($token,$chatId,"❌ <code>".kvl_bot_h($lookupName)."</code> ka Chat ID nahi mila.\n\nPehle us user ko ADD USER karke Chat ID save karo.");
+        }
         return true;
     }
 
