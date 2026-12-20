@@ -193,7 +193,7 @@ if ($path === 'bootstrap') {
         // Timer starts only when the first device connects (expired_date set
         // by the connect endpoint). Until then: Not Started.
         $expireAt = ! empty($k['expired_date']) ? strtotime((string) $k['expired_date']) : 0;
-        $expiryLabel = $expireAt > 0 ? date('H:i d/m/y', $expireAt) : 'Not Started';
+        $expiryLabel = $expireAt > 0 ? date('h:i A d/m/y', $expireAt) : 'Not Started';
         $keyList[] = [
             'id' => $k['user_key'],
             'code' => $k['user_key'],
@@ -446,11 +446,12 @@ if ($path === 'keys/edit' && $method === 'POST') {
     if (! $row || (int) $row['level'] > 2) {
         if ($key['registrator'] !== $u) { j(['error' => 'Sirf apni hi key edit kar sakte ho'], 403); }
     }
-    if ($expiry !== '' && preg_match('/^\d{1,2}:\d{2}\s+\d{1,2}\/\d{1,2}\/\d{2,4}$/', $expiry)) {
-        // H:i d/m/y -> y-m-d H:i:s
-        $parts = preg_split('/[\s:\/]+/', $expiry);
-        $sqlExpiry = sprintf('%04d-%02d-%02d %02d:%02d:00',
-            2000 + (int) $parts[4], (int) $parts[3], (int) $parts[2], (int) $parts[0], (int) $parts[1]);
+    if ($expiry !== '' && preg_match('/^(\d{1,2}):(\d{2})\s*(AM|PM)\s+(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/i', $expiry, $m)) {
+        // h:i A d/m/y -> y-m-d H:i:s
+        $hh = ((int) $m[1] % 12) + (strtoupper($m[3]) === 'PM' ? 12 : 0);
+        $yy = (int) $m[6];
+        $yy = $yy < 100 ? 2000 + $yy : $yy;
+        $sqlExpiry = sprintf('%04d-%02d-%02d %02d:%02d:00', $yy, (int) $m[5], (int) $m[4], $hh, (int) $m[2]);
     } else {
         $sqlExpiry = date('Y-m-d H:i:s', time() + $hours * 3600);
     }

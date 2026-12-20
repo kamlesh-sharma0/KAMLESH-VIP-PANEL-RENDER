@@ -1018,7 +1018,7 @@ function editKeyModal(id) {
       <div class="form-grid" style="margin-top:12px">
         <label class="field"><span>Max devices</span><input class="input" id="ekDevices" type="number" min="1" value="${k.max}"></label>
         <label class="field"><span>Duration (hours)</span><input class="input" id="ekHours" type="number" min="1" value="${k.hours || 24}"></label>
-        <label class="field span-2"><span>Expire time (H:i d/m/y)</span><input class="input" id="ekExpiry" value="${esc(k.expiry && k.expiry !== "Not Started" ? k.expiry : "")}" placeholder="12:45 20/12/26"></label>
+        <label class="field span-2"><span>Expire time (h:i AM/PM d/m/y)</span><input class="input" id="ekExpiry" value="${esc(k.expiry && k.expiry !== "Not Started" ? k.expiry : "")}" placeholder="12:45 PM 20/12/26"></label>
       </div>
       <div class="time-preview" id="ekPreview"></div>
       <div class="note-strip" style="margin-top:12px">${ic("clock")}<span>Devices aur timing dono badal sakte ho. Expire time khali chhodo to duration ke hisaab se set hoga.</span></div>
@@ -1032,7 +1032,10 @@ function editKeyModal(id) {
     const sec = h * 3600;
     const when = new Date(Date.now() + sec * 1000);
     const pad = (n) => String(n).padStart(2, '0');
-    const nice = pad(when.getHours()) + ':' + pad(when.getMinutes()) + ' ' + pad(when.getDate()) + '/' + pad(when.getMonth() + 1) + '/' + String(when.getFullYear()).slice(-2);
+    const h24 = when.getHours();
+    const ampm = h24 >= 12 ? 'PM' : 'AM';
+    const h12 = pad(h24 % 12 || 12);
+    const nice = h12 + ':' + pad(when.getMinutes()) + ' ' + ampm + ' ' + pad(when.getDate()) + '/' + pad(when.getMonth() + 1) + '/' + String(when.getFullYear()).slice(-2);
     const el = $("#ekPreview");
     if (el) el.innerHTML = '⏱ <b>' + h + ' hours / ' + sec.toLocaleString('en-US') + ' seconds</b> baad expire hoga.<br>🕒 Default expire: <b>' + nice + '</b>';
   }
