@@ -62,13 +62,13 @@ class Connect extends BaseController
         // Check maintenance mode
         $sql1 = "SELECT * FROM onoff WHERE id=1";
         $result1 = mysqli_query($conn, $sql1);
-        $userDetails1 = mysqli_fetch_assoc($result1);
-        
+        $userDetails1 = $result1 ? mysqli_fetch_assoc($result1) : null;
+
         // Initialize model
         $this->model = new KeysModel();
-        
+
         // Set maintenance mode
-        $this->maintenance = ($userDetails1['status'] == 'on');
+        $this->maintenance = is_array($userDetails1) && ($userDetails1['status'] ?? '') === 'on';
         
         // Set security keys and configuration
         $this->staticWords = "Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E";
@@ -324,9 +324,16 @@ class Connect extends BaseController
                             $devicesAdd = checkDevicesAdd($sDev, $devices, $max_dev);
                             if ($devicesAdd) {
                                 if (is_array($devicesAdd)) {
-                                    $model->update($id_keys, $devicesAdd);
-                                    // Loader UI reads kvl_keys.devices as the usage counter.
-                                    $this->syncLoaderUsage($uKey, $sDev);
+                                    try {
+                                        $model->update($id_keys, $devicesAdd);
+                                        // Loader UI reads kvl_keys.devices as the usage counter.
+                                        $this->syncLoaderUsage($uKey, $sDev);
+                                    } catch (\Throwable $e) {
+                                        return $this->response->setJSON([
+                                            'status' => false,
+                                            'reason' => 'DBG_SYNC: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine(),
+                                        ]);
+                                    }
                                 }
                                 // ? game-user_key-serial-word di line 15
                                 $real = "$game-$uKey-$sDev-$this->staticWords";
@@ -335,18 +342,18 @@ class Connect extends BaseController
                                     'data' => [
                                         'real' => $real,
                                         'token' => md5($real),
-                                        'modname' => $userDetails2['modname'],
-                                        'mod_status' => $userDetails3['_status'],
-                                        'credit' => $userDetails3['_ftext'],
-                                        'ESP' => $ModFeatureStatus['ESP'],
-                                        'Item' => $ModFeatureStatus['Item'],
-                                        'AIM' => $ModFeatureStatus['AIM'],
-                                        'SilentAim' => $ModFeatureStatus['SilentAim'],
-                                        'BulletTrack' => $ModFeatureStatus['BulletTrack'],
-                                        'Floating' => $ModFeatureStatus['Floating'],
-                                        'Memory' => $ModFeatureStatus['Memory'],
-                                        'Setting' => $ModFeatureStatus['Setting'],
-                                        'EXP' => $userDetails4['expired_date'],
+                                        'modname' => ($userDetails2['modname'] ?? ''),
+                                        'mod_status' => ($userDetails3['_status'] ?? ''),
+                                        'credit' => ($userDetails3['_ftext'] ?? ''),
+                                        'ESP' => ($ModFeatureStatus['ESP'] ?? 'off'),
+                                        'Item' => ($ModFeatureStatus['Item'] ?? 'off'),
+                                        'AIM' => ($ModFeatureStatus['AIM'] ?? 'off'),
+                                        'SilentAim' => ($ModFeatureStatus['SilentAim'] ?? 'off'),
+                                        'BulletTrack' => ($ModFeatureStatus['BulletTrack'] ?? 'off'),
+                                        'Floating' => ($ModFeatureStatus['Floating'] ?? 'off'),
+                                        'Memory' => ($ModFeatureStatus['Memory'] ?? 'off'),
+                                        'Setting' => ($ModFeatureStatus['Setting'] ?? 'off'),
+                                        'EXP' => ($userDetails4['expired_date'] ?? ''),
                                         'device'=> $max_dev,
                                         'rng' => $rngcnt
                                     ],
@@ -374,7 +381,11 @@ class Connect extends BaseController
                 }
             }
         }
-        return $this->response->setJSON($data);
+        try {
+            return $this->response->setJSON($data);
+        } catch (\Throwable $e) {
+            return $this->response->setBody('DBG_JSON: ' . $e->getMessage());
+        }
     }
 
     /**
