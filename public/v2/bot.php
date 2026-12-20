@@ -867,8 +867,6 @@ function kvl_bot_webhook(): void
         $bot=$st->fetch(PDO::FETCH_ASSOC) ?: null;
     }
     if (isset($_GET['dbg'])) { kvl_json(['ok'=>true,'dbg'=>['body'=>$body,'botId'=>$botId,'bot'=>$bot,'host'=>($_SERVER['HTTP_HOST'] ?? '')]]); }
-    if (isset($_GET['dbgowner'])) { kvl_json(['ok'=>true,'owner'=>kvl_bot_owner_user()]); }
-    if (isset($_GET['dbgmake'])) { $hr=(int)$_GET['dbgmake']; kvl_json(['ok'=>true,'result'=>kvl_bot_make_key(kvl_bot_owner_user(),$hr,1,'BGMI')]); }
     if(!is_array($bot) || ($bot['status'] ?? 'active') !== 'active') { kvl_json(['ok'=>true]); return; }
     $token = trim((string)($bot['token'] ?? '')); $ownerChat = trim((string)($bot['chatId'] ?? $bot['chatid'] ?? ''));
     if($token==='' || $ownerChat==='') { kvl_json(['ok'=>true]); return; }
