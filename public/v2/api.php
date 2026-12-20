@@ -191,7 +191,7 @@ if ($path === 'bootstrap') {
         else { $created = floor($age / 86400) . ' days ago'; }
         // Actual expiry clock (when the key will expire), if the timer started.
         $expireAt = ! empty($k['expired_date']) ? strtotime((string) $k['expired_date']) : 0;
-        $expiryLabel = $expireAt > 0 ? date('d M y, h:i A', $expireAt) : 'Not Started';
+        $expiryLabel = $expireAt > 0 ? date('H:i d/m/y', $expireAt) : 'Not Started';
         $keyList[] = [
             'id' => $k['user_key'],
             'code' => $k['user_key'],
@@ -431,12 +431,29 @@ if ($path === 'keys/delete' && $method === 'POST') {
     j(['ok' => true, 'code' => $code]);
 }
 
-if ($path === 'keys/extend' && $method === 'POST') {
+if ($path === 'keys/edit' && $method === 'POST') {
     $code = trim((string) ($body['code'] ?? ''));
-    $hours = (int) ($body['hours'] ?? 24);
-    if ($code === '' || $hours <= 0) { j(['error' => 'Key and hours required'], 400); }
-    q("UPDATE keys_code SET expired_date = NOW() + INTERVAL '$hours hours', status = 1 WHERE user_key = '" . esc($code) . "'");
-    j(['ok' => true]);
+    $devices = max(1, (int) ($body['devices'] ?? 1));
+    $hours = max(1, (int) ($body['hours'] ?? 24));
+    $expiry = trim((string) ($body['expiry'] ?? ''));
+    if ($code === '') { j(['error' => 'Key required'], 400); }
+    $key = one("SELECT id_keys, registrator FROM keys_code WHERE user_key = '" . esc($code) . "' LIMIT 1");
+    if (! $key) { j(['error' => 'Key not found'], 404); }
+    $u = tokenUser() ?: 'srcwala1';
+    $row = one("SELECT level FROM users WHERE username = '" . esc($u) . "' LIMIT 1");
+    if (! $row || (int) $row['level'] > 2) {
+        if ($key['registrator'] !== $u) { j(['error' => 'Sirf apni hi key edit kar sakte ho'], 403); }
+    }
+    if ($expiry !== '' && preg_match('/^\d{1,2}:\d{2}\s+\d{1,2}\/\d{1,2}\/\d{2,4}$/', $expiry)) {
+        // H:i d/m/y -> y-m-d H:i:s
+        $parts = preg_split('/[\s:\/]+/', $expiry);
+        $sqlExpiry = sprintf('%04d-%02d-%02d %02d:%02d:00',
+            2000 + (int) $parts[4], (int) $parts[3], (int) $parts[2], (int) $parts[0], (int) $parts[1]);
+    } else {
+        $sqlExpiry = date('Y-m-d H:i:s', time() + $hours * 3600);
+    }
+    q("UPDATE keys_code SET max_devices = $devices, expired_date = '" . esc($sqlExpiry) . "', status = 1 WHERE id_keys = " . (int) $key['id_keys']);
+    j(['ok' => true, 'expiry' => $sqlExpiry]);
 }
 
 if ($path === 'keys/generate' && $method === 'POST') {

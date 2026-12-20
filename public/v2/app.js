@@ -455,7 +455,7 @@ function keyCard(k) {
       </div>
       <div class="key-actions">
         <button class="icon-btn" title="Copy key" data-act="copy-key" data-id="${k.id}">${ic("copy")}</button>
-        <button class="icon-btn" title="Extend key validity (add time)" data-act="extend-key" data-id="${k.id}">${ic("clock")}</button>
+        <button class="icon-btn" title="Edit key (devices / time)" data-act="edit-key" data-id="${k.id}">${ic("edit")}</button>
         <button class="icon-btn danger" title="Delete key" data-act="delete-key" data-id="${k.id}">${ic("trash")}</button>
       </div>
       <div class="key-meta">
@@ -1008,51 +1008,52 @@ function successModal(keys, plan, devices) {
   });
 }
 
-function extendModal(id) {
+function editKeyModal(id) {
   const k = state.keys.find(x => x.id === id);
   if (!k) return;
   openModal(`
-    ${modalHead("Extend Key", "clock", "green")}
+    ${modalHead("Edit Key", "edit", "green")}
     <div class="modal-body">
-      <p class="modal-note">${esc(k.code)} · ${esc(k.game)} · ${esc(k.planLabel)}</p>
-      <label class="field" style="margin-top:14px">
-        <span>Kitna time add karein (hours)</span>
-        <input class="input" id="extHours" type="number" min="1" max="8760" value="24">
-      </label>
-      <div class="time-preview" id="extPreview"></div>
-      <div class="note-strip" style="margin-top:12px">${ic("clock")}<span>Extend ke baad key dobara active ho jayegi.</span></div>
+      <p class="modal-note">${esc(k.code)} · ${esc(k.game)}</p>
+      <div class="form-grid" style="margin-top:12px">
+        <label class="field"><span>Max devices</span><input class="input" id="ekDevices" type="number" min="1" value="${k.max}"></label>
+        <label class="field"><span>Duration (hours)</span><input class="input" id="ekHours" type="number" min="1" value="${k.hours || 24}"></label>
+        <label class="field span-2"><span>Expire time (H:i d/m/y)</span><input class="input" id="ekExpiry" value="${esc(k.expiry && k.expiry !== "Not Started" ? k.expiry : "")}" placeholder="12:45 20/12/26"></label>
+      </div>
+      <div class="time-preview" id="ekPreview"></div>
+      <div class="note-strip" style="margin-top:12px">${ic("clock")}<span>Devices aur timing dono badal sakte ho. Expire time khali chhodo to duration ke hisaab se set hoga.</span></div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" data-close>Cancel</button>
-      <button class="btn" id="doExtend">${ic("check")} Extend Key</button>
+      <button class="btn" id="doEditKey">${ic("check")} Save Key</button>
     </div>`);
-  function updateExtPreview() {
-    const h = Math.max(1, parseInt($("#extHours").value || "24", 10));
-    const seconds = h * 3600;
-    const days = Math.floor(h / 24);
-    const remH = h % 24;
-    const when = new Date(Date.now() + seconds * 1000);
-    const nice = when.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    const human = (days ? days + (days === 1 ? ' day' : ' days') : '') + (remH ? (days ? ' ' : '') + remH + (remH === 1 ? ' hour' : ' hours') : '') || (h + ' hours');
-    const el = $("#extPreview");
-    if (el) el.innerHTML = '⏱ <b>' + human + '</b> (' + h + ' hours / ' + seconds.toLocaleString('en-US') + ' seconds) ke baad expire hoga.<br>🕒 Expire time: <b>' + nice + '</b>';
+  function preview() {
+    const h = Math.max(1, parseInt($("#ekHours").value || "24", 10));
+    const sec = h * 3600;
+    const when = new Date(Date.now() + sec * 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    const nice = pad(when.getHours()) + ':' + pad(when.getMinutes()) + ' ' + pad(when.getDate()) + '/' + pad(when.getMonth() + 1) + '/' + String(when.getFullYear()).slice(-2);
+    const el = $("#ekPreview");
+    if (el) el.innerHTML = '⏱ <b>' + h + ' hours / ' + sec.toLocaleString('en-US') + ' seconds</b> baad expire hoga.<br>🕒 Default expire: <b>' + nice + '</b>';
   }
-  $("#extHours").addEventListener("input", updateExtPreview);
-  updateExtPreview();
-  $("#doExtend").addEventListener("click", async () => {
-    const hours = Math.max(1, parseInt($("#extHours").value || "24", 10));
+  $("#ekHours").addEventListener("input", preview);
+  preview();
+  $("#doEditKey").addEventListener("click", async () => {
     try {
-      await api("/keys/extend", { method: "POST", body: { code: k.code, hours } });
-      k.status = "active";
+      const data = await api("/keys/edit", { method: "POST", body: {
+        code: k.code,
+        devices: Math.max(1, parseInt($("#ekDevices").value || "1", 10)),
+        hours: Math.max(1, parseInt($("#ekHours").value || "24", 10)),
+        expiry: $("#ekExpiry").value.trim()
+      }});
       closeModal();
-      save(); renderAll();
-      toast(`Key ${hours}h (${(hours * 3600).toLocaleString('en-US')} sec) extend ho gayi`);
-    } catch (err) {
-      toast(err.message || "Extend failed", "err");
-    }
+      const boot = await api("/bootstrap");
+      applyServerState(boot);
+      renderAll();
+      toast("Key update ho gayi");
+    } catch (err) { toast(err.message || "Edit failed", "err"); }
   });
 }
-
 function editUserModal(userId) {
   const u = state.users.find(x => x.id === userId);
   if (!u) return;
@@ -1337,7 +1338,7 @@ function handleAction(action) {
 
 function handleKeyAction(act, id) {
   if (act === "copy-key") copyKey(id);
-  if (act === "extend-key") extendModal(id);
+  if (act === "edit-key") editKeyModal(id);
   if (act === "delete-key") {
     const k = state.keys.find(x => x.id === id);
     if (!k) return;
@@ -1472,7 +1473,7 @@ document.addEventListener("click", (e) => {
   if (keyBtn) {
     const act = keyBtn.dataset.act;
     const rawId = keyBtn.dataset.id;
-    if (["copy-key", "extend-key", "delete-key"].includes(act)) handleKeyAction(act, rawId);
+    if (["copy-key", "edit-key", "delete-key"].includes(act)) handleKeyAction(act, rawId);
     else if (["ban-user", "make-owner", "edit-user"].includes(act)) handleUserAction(act, Number(rawId));
     else if (["toggle-bot", "delete-bot", "edit-bot"].includes(act)) handleBotAction(act, id);
     else if (act === "copy-ref") {
