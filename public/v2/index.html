@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261220a">
+  <link rel="stylesheet" href="style.css?v=20261220b">
 </head>
 <body>
 
@@ -177,7 +177,6 @@
 
       <div class="nav-section">SYSTEM</div>
       <button class="nav-link" data-page="settings"><svg class="i"><use href="#i-gear"/></svg> Settings</button>
-      <button class="nav-link bot-nav" id="botNavBtn" data-page="bots"><svg class="i"><use href="#i-send"/></svg> Bot Board</button>
       <button class="nav-link" id="logoutBtn"><svg class="i"><use href="#i-logout"/></svg> Logout</button>
 
       <a class="nav-link contact-nav" href="https://t.me/KAMLESHMODZZ" target="_blank" rel="noopener"><svg class="i"><use href="#i-send"/></svg> Contact Owner</a>
@@ -798,29 +797,6 @@
 
       </section>
 
-      <!-- Bot Board (loader wala bot-create system; chat-id link hata diya gaya) -->
-      <section class="page hidden" id="page-bots">
-        <div class="page-head">
-          <div>
-            <h1>Bot Board</h1>
-            <p class="sub"></p>
-          </div>
-          <div class="head-actions">
-            <button class="btn" id="addBotBtn"><svg class="i"><use href="#i-plus"/></svg> Create Bot</button>
-          </div>
-        </div>
-        <section class="card">
-          <div class="card-head">
-            <div class="card-title">
-              <span class="icon-tile violet"><svg class="i"><use href="#i-send"/></svg></span>
-              <div>My Bots</div>
-            </div>
-            <span class="pill pill-blue" id="botCount">0</span>
-          </div>
-          <div class="row-list" id="botList"></div>
-        </section>
-      </section>
-
     </main>
   </div>
 
@@ -838,6 +814,6 @@
 
 <div class="toast-root" id="toastRoot"></div>
 
-<script src="app.js?v=20261220a"></script>
+<script src="app.js?v=20261220b"></script>
 </body>
 </html>

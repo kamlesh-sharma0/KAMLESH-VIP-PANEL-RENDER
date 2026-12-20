@@ -230,7 +230,6 @@ function applyRole() {
   $$("[data-page]").forEach(el => {
     const p = el.dataset.page;
     if (p === "owner" || p === "pricing") el.classList.toggle("hidden", !owner);
-    if (p === "bots") el.classList.toggle("hidden", !isMainOwner());
     if (p === "users") el.classList.toggle("hidden", !canUsers);
     if (p === "referral") el.classList.toggle("hidden", !canRef);
   });
@@ -252,7 +251,6 @@ function applyRole() {
 
   const cur = window.__currentPage;
   if ((cur === "owner" || cur === "pricing") && !owner) go("dashboard");
-  if (cur === "bots" && !isMainOwner()) go("dashboard");
   if (cur === "users" && !canUsers) go("dashboard");
   if (cur === "referral" && !canRef) go("dashboard");
 
@@ -816,8 +814,8 @@ function renderNotifications() {
 }
 
 function renderAll() {
-  // A missing optional element (e.g. removed Bot Board) must never break
-  // the shell — otherwise refresh would drop straight back to login.
+  // Any missing optional element must never break the shell — otherwise
+  // refresh would drop straight back to login.
   const safe = (fn) => { try { fn(); } catch (e) { console.warn('render skipped:', e.message); } };
   safe(applyBrand);
   safe(renderStats);
@@ -826,7 +824,6 @@ function renderAll() {
   safe(renderPricing);
   safe(renderUsers);
   safe(renderRefs);
-  safe(renderBots);
   safe(renderDurationSelect);
   safe(renderBrandInputs);
   safe(renderSecurity);
@@ -857,7 +854,6 @@ function go(page, opts = {}) {
   if (page === "pricing") renderPricing();
   if (page === "users") renderUsers();
   if (page === "referral") renderRefs();
-  if (page === "bots") renderBots();
   if (page === "notifications") renderNotifications();
   if (page === "settings" || page === "owner") renderBrandInputs();
 }
@@ -882,7 +878,7 @@ function showShell(name, opts = {}) {
   applyRole();
   let page = opts.page || "dashboard";
   try { if (!opts.page) page = localStorage.getItem("kamlesh_vip_last_page") || "dashboard"; } catch (e) {}
-  const allowed = ["dashboard","keys","pricing","owner","users","referral","bots","settings","notifications"];
+  const allowed = ["dashboard","keys","pricing","owner","users","referral","settings","notifications"];
   if (!allowed.includes(page)) page = "dashboard";
   // permission guards
   if ((page === "owner" || page === "pricing") && !isOwnerRole()) page = "dashboard";
@@ -1480,7 +1476,6 @@ document.addEventListener("click", (e) => {
     const id = Number(rawId);
     if (["copy-key", "edit-key", "delete-key"].includes(act)) handleKeyAction(act, rawId);
     else if (["ban-user", "make-owner", "edit-user"].includes(act)) handleUserAction(act, Number(rawId));
-    else if (["toggle-bot", "delete-bot", "edit-bot"].includes(act)) handleBotAction(act, id);
     else if (act === "copy-ref") {
       const r = state.refs.find(x => x.id === id);
       if (r) copyText(r.code).then(ok => toast(ok ? "Referral code copied" : "Copy failed", ok ? "ok" : "err"));
@@ -1514,7 +1509,6 @@ document.addEventListener("click", (e) => {
 
   if (e.target.closest("#exportCsvBtn")) { exportCsv(); return; }
   if (e.target.closest("#addUserBtn")) { if (!isOwnerRole()) { toast("Owner access required","err"); return; } addUserModal(); return; }
-  if (e.target.closest("#addBotBtn")) { addBotModal(); return; }
   if (e.target.closest("#addPlanBtn")) {
     state.plans.push({ id: Date.now(), hours: 24, label: "New Plan", tag: "", per: 100 });
     save(); renderPricing(); toast("Plan added — edit the details");
@@ -1644,8 +1638,6 @@ $("#settingsForm").addEventListener("submit", (e) => {
   save(); applyBrand(); renderBrandInputs();
   toast("Settings saved successfully");
 });
-
-// Bot Board opens through the delegated [data-page] handler (go('bots')).
 
 // Own username / full name edit (same old DB).
 $("#saveProfileBtn").addEventListener("click", async () => {
