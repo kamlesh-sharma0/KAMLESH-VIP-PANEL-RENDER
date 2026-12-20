@@ -463,6 +463,7 @@ function keyCard(k) {
         <span class="mi">${ic("clock")} ${esc(k.planLabel)}</span>
         ${statusPill(k.status)}
       </div>
+      <div class="key-expiry">⏳ Expires: ${esc(k.expiry || "Not Started")}</div>
       <div class="key-devices">
         <span class="small muted" style="font-size:0.656rem">Devices</span>
         <div class="dev-dots">${dots}</div>

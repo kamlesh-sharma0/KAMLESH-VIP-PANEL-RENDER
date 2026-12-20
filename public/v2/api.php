@@ -182,9 +182,16 @@ if ($path === 'bootstrap') {
         }
         // Fresh/unused key: no date. Once the timer has started (device
         // connected / 24h passed), show the real date.
-        $created = (! empty($k['expired_date']) && $used > 0)
-            ? date('d M y', strtotime((string) $k['expired_date']))
-            : 'Not Started';
+        // Relative time since the key was generated: 1 min / 1 hour / 78 hours ago.
+        $createdAt = ! empty($k['created_at']) ? strtotime((string) $k['created_at']) : 0;
+        $age = $createdAt > 0 ? (time() - $createdAt) : 0;
+        if ($age < 60) { $created = 'just now'; }
+        elseif ($age < 3600) { $created = floor($age / 60) . ' min ago'; }
+        elseif ($age < 86400) { $created = floor($age / 3600) . ' hours ago'; }
+        else { $created = floor($age / 86400) . ' days ago'; }
+        // Actual expiry clock (when the key will expire), if the timer started.
+        $expireAt = ! empty($k['expired_date']) ? strtotime((string) $k['expired_date']) : 0;
+        $expiryLabel = $expireAt > 0 ? date('d M y, h:i A', $expireAt) : 'Not Started';
         $keyList[] = [
             'id' => $k['user_key'],
             'code' => $k['user_key'],
@@ -195,6 +202,7 @@ if ($path === 'bootstrap') {
             'max' => $max,
             'status' => $st,
             'created' => $created,
+            'expiry' => $expiryLabel,
         ];
     }
 

@@ -1275,3 +1275,5 @@ body.dark-ui .saldo-mini, body.dark-ui .auth-card {
 .bot-hero-logo .i { width: 30px; height: 30px; fill: currentColor; stroke: none; }
 .tg-fab .i { fill: currentColor; stroke: none; }
 .contact-nav .i, .bot-nav .i { fill: currentColor; stroke: none; }
+
+.key-expiry { margin-top: 6px; font-size: 0.72rem; font-weight: 700; color: #b45309; }
