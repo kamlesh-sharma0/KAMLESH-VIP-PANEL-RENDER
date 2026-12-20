@@ -358,17 +358,99 @@ class TelegramBot
         $lines = [
             '📩 <b>NEW BOT MESSAGE</b>',
             $this->divider,
-            '👤 <b>' . $this->h($name !== '' ? $name : 'Unknown') . '</b>'
-                . ($username !== '' ? ' (@' . $this->h($username) . ')' : ''),
-            '🆔 Chat ID: <code>' . $this->h($this->telegramId) . '</code>',
-            '💬 ' . $this->h($body),
+            '👤 <b>Name:</b> ' . $this->h($name !== '' ? $name : 'Unknown'),
+            '🧑‍💻 <b>Telegram username:</b> ' . ($username !== '' ? '@' . $this->h($username) : '❌ nahi hai'),
+            '🆔 <b>Chat ID:</b> <code>' . $this->h($this->telegramId) . '</code>',
         ];
 
-        if ($link && ! empty($link->username)) {
-            $lines[] = '🔗 Panel: <b>' . $this->h($link->username) . '</b>';
+        // Panel account + full account state.
+        if ($link && ! empty($link->id_users)) {
+            try {
+                $u = $this->db->table('users')->where('id_users', (int) $link->id_users)->get()->getRow();
+            } catch (\Throwable $e) { $u = null; }
+            if ($u) {
+                $role = (int) $u->level === 1 ? 'Owner' : ((int) $u->level === 2 ? 'Admin' : 'Reseller');
+                $status = (int) $u->status === 1 ? 'Active' : 'Banned';
+                $keys = 0;
+                try { $keys = (int) $this->db->table('keys_code')->where('registrator', $u->username)->countAllResults(); } catch (\Throwable $e) {}
+                $saldo = (int) $u->saldo >= 2000000000 ? 'Unlimited' : number_format((int) $u->saldo);
+                $lines[] = '🔗 <b>Panel username:</b> <b>' . $this->h($u->username) . '</b>';
+                $lines[] = '🎭 <b>Role/Post:</b> ' . $role . ' | ' . $status;
+                $lines[] = '💰 <b>Balance:</b> ' . $saldo;
+                $lines[] = '🔑 <b>Keys:</b> ' . $keys;
+                $lines[] = '📅 <b>Expiry:</b> ' . $this->h((string) ($u->expiration_date ?? '—'));
+            } else {
+                $lines[] = '🔗 <b>Panel username:</b> ' . $this->h($link->username ?? '?') . ' <i>(account nahi mila)</i>';
+            }
+        } else {
+            $lines[] = '🔗 <b>Panel username:</b> ❌ <b>NAHI HAI</b> <i>(ye user linked nahi hai)</i>';
         }
 
+        $lines[] = $this->divider;
+        $lines[] = '💬 <b>Message:</b> ' . $this->h($body);
+
         $this->api->sendMessage($ownerId, implode("\n", $lines));
+    }
+
+    /**
+     * Answer common beginner questions so users don't get stuck:
+     * panel link, how to generate a key, key format, chat-id linking, etc.
+     *
+     * @return bool true when a reply was sent.
+     */
+    private function answerBasics(string $text, string $lower): bool
+    {
+        $panel = 'https://kamlesh-vip-panel.onrender.com';
+        $faq = null;
+
+        // Panel / website / link kahan hai?
+        if (preg_match('/\b(panel|website|site|link|url|kahan|kaise khole|open kare)\b/iu', $lower)) {
+            $faq = "🌐 <b>PANEL LINK</b>\n\n"
+                . '<a href="' . $panel . '">' . $panel . '</a>' . "\n\n"
+                . "Login karke dashboard me jao. agar account na ho to owner se contact karo.";
+        }
+        // Key kaise nikale / format kya hai?
+        elseif (preg_match('/\b(key|license|licence|nikal|banao|generate|format)\b/iu', $lower)) {
+            $faq = "🔑 <b>KEY KAISE NIKALE?</b>\n\n"
+                . "1️⃣ Panel login karo → <b>Generate</b> me jao.\n"
+                . "2️⃣ Duration (1 Hour / 1 Day...) aur devices chuno.\n"
+                . "3️⃣ <b>Generate</b> dabao — key turant mil jayegi.\n\n"
+                . "<b>Format:</b> <code>USERNAME-DAYS-RANDOM</code>\n"
+                . "jaise: <code>KAMLESH-30D-A4F1</code>\n\n"
+                . "Custom key chaho to apna naam/word likho — wohi key banegi.";
+        }
+        // Chat ID / Telegram link kaise kare?
+        elseif (preg_match('/\b(chat.?id|telegram|link kare|connect|account link)\b/iu', $lower)) {
+            $faq = "🔗 <b>CHAT ID KAISE LINK KARE?</b>\n\n"
+                . "1️⃣ Bot ke welcome message me aapka <b>Chat ID</b> dikhta hai.\n"
+                . "2️⃣ Panel me login karo → <b>Settings → Telegram Bot</b> kholo.\n"
+                . "3️⃣ wo Chat ID daalo aur <b>Link Telegram</b> dabao.\n\n"
+                . "Ho gaya — ab bot se keys directly mil jayengi.";
+        }
+        // Balance / saldo / recharge
+        elseif (preg_match('/\b(balance|saldo|paisa|recharge|payment)\b/iu', $lower)) {
+            $faq = "💰 <b>BALANCE / RECHARGE</b>\n\n"
+                . "Balance panel ke <b>Dashboard</b> par dikhta hai.\n"
+                . "Recharge ke liye owner se contact karo: @KAMLESHMODZZ";
+        }
+        // Setup video (text me puchein, command "setup" upar handle hai)
+        elseif (preg_match('/\b(setup video|video|kaise setup|help video)\b/iu', $lower)) {
+            $faq = "🎬 <b>SETUP VIDEO</b>\n\n"
+                . "Setup video pane ke liye <b>setup</b> likho ya neeche diye gaye menu me <b>Setup Video</b> dabao.";
+        }
+        // Owner contact
+        elseif (preg_match('/\b(owner|admin|contact|support|madad|help)\b/iu', $lower)) {
+            $faq = "👑 <b>OWNER / SUPPORT</b>\n\n"
+                . "Koi bhi madad chahiye to owner ko message karo:\n"
+                . "👉 @KAMLESHMODZZ";
+        }
+
+        if ($faq === null) {
+            return false;
+        }
+        $this->replyWithMenu($faq);
+
+        return true;
     }
 
     /**
@@ -928,6 +1010,11 @@ class TelegramBot
         if (preg_match('/^\s*setup\b/iu', $text)) {
             $this->sendSetupVideo();
 
+            return;
+        }
+
+        // Basic help / knowledge: answer common questions instantly.
+        if ($this->answerBasics($text, $lower)) {
             return;
         }
 
