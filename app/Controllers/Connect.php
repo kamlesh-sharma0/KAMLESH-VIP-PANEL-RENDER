@@ -246,7 +246,7 @@ class Connect extends BaseController
                     'reason' => 'PASTE YOUR KEY!!'
                 ];
             } else {
-                $time = new \CodeIgniter\I18n\Time;
+                $time = \CodeIgniter\I18n\Time::now();
                 $model = $this->model;
                 $findKey = $model
                     ->getKeysGame(['user_key' => $uKey, 'game' => $game]);
@@ -324,16 +324,9 @@ class Connect extends BaseController
                             $devicesAdd = checkDevicesAdd($sDev, $devices, $max_dev);
                             if ($devicesAdd) {
                                 if (is_array($devicesAdd)) {
-                                    try {
-                                        $model->update($id_keys, $devicesAdd);
-                                        // Loader UI reads kvl_keys.devices as the usage counter.
-                                        $this->syncLoaderUsage($uKey, $sDev);
-                                    } catch (\Throwable $e) {
-                                        return $this->response->setJSON([
-                                            'status' => false,
-                                            'reason' => 'DBG_SYNC: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine(),
-                                        ]);
-                                    }
+                                    $model->update($id_keys, $devicesAdd);
+                                    // Loader UI reads kvl_keys.devices as the usage counter.
+                                    $this->syncLoaderUsage($uKey, $sDev);
                                 }
                                 // ? game-user_key-serial-word di line 15
                                 $real = "$game-$uKey-$sDev-$this->staticWords";
@@ -345,14 +338,14 @@ class Connect extends BaseController
                                         'modname' => ($userDetails2['modname'] ?? ''),
                                         'mod_status' => ($userDetails3['_status'] ?? ''),
                                         'credit' => ($userDetails3['_ftext'] ?? ''),
-                                        'ESP' => ($ModFeatureStatus['ESP'] ?? 'off'),
-                                        'Item' => ($ModFeatureStatus['Item'] ?? 'off'),
-                                        'AIM' => ($ModFeatureStatus['AIM'] ?? 'off'),
-                                        'SilentAim' => ($ModFeatureStatus['SilentAim'] ?? 'off'),
-                                        'BulletTrack' => ($ModFeatureStatus['BulletTrack'] ?? 'off'),
-                                        'Floating' => ($ModFeatureStatus['Floating'] ?? 'off'),
-                                        'Memory' => ($ModFeatureStatus['Memory'] ?? 'off'),
-                                        'Setting' => ($ModFeatureStatus['Setting'] ?? 'off'),
+                                        'ESP' => ($ModFeatureStatus['ESP'] ?? ''),
+                                        'Item' => ($ModFeatureStatus['Item'] ?? ''),
+                                        'AIM' => ($ModFeatureStatus['AIM'] ?? ''),
+                                        'SilentAim' => ($ModFeatureStatus['SilentAim'] ?? ''),
+                                        'BulletTrack' => ($ModFeatureStatus['BulletTrack'] ?? ''),
+                                        'Floating' => ($ModFeatureStatus['Floating'] ?? ''),
+                                        'Memory' => ($ModFeatureStatus['Memory'] ?? ''),
+                                        'Setting' => ($ModFeatureStatus['Setting'] ?? ''),
                                         'EXP' => ($userDetails4['expired_date'] ?? ''),
                                         'device'=> $max_dev,
                                         'rng' => $rngcnt
@@ -381,11 +374,7 @@ class Connect extends BaseController
                 }
             }
         }
-        try {
-            return $this->response->setJSON($data);
-        } catch (\Throwable $e) {
-            return $this->response->setBody('DBG_JSON: ' . $e->getMessage());
-        }
+        return $this->response->setJSON($data);
     }
 
     /**
@@ -509,7 +498,7 @@ class Connect extends BaseController
             $used++;
         }
 
-        $time = new \CodeIgniter\I18n\Time();
+        $time = \CodeIgniter\I18n\Time::now();
         $expired = trim((string) ($row['expires_at'] ?? ''));
         $updates = [];
         if ($expired === '') {

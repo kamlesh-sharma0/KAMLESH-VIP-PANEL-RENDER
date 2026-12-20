@@ -15,7 +15,7 @@ class Keys extends BaseController
         $this->userModel = new UserModel();
         $this->user = $this->userModel->getUser();
         $this->model = new KeysModel();
-        $this->time = new \CodeIgniter\I18n\Time;
+        $this->time = \CodeIgniter\I18n\Time::now();
         $user = $this->user;
         $this->userId=session()->get('userid');
         /* ------- Game ------- */

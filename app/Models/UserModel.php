@@ -63,7 +63,7 @@ class UserModel extends Model
 
     public function checkAuthFilter()
     {
-        $time = new \CodeIgniter\I18n\Time;
+        $time = \CodeIgniter\I18n\Time::now();
         $session = session();
         $time_ex = $session->time_login;
         if ($time::now()->isBefore($time_ex)) {

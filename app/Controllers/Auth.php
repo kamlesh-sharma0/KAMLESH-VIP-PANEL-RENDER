@@ -99,7 +99,7 @@ class Auth extends BaseController
             if ($cekUser) {
                 $hashPassword = create_password($password, false);
                 if (password_verify($hashPassword, $cekUser->password)) {
-                    $time = new \CodeIgniter\I18n\Time;
+                    $time = \CodeIgniter\I18n\Time::now();
                     $data = [
                         'userid' => $cekUser->id_users,
                         'unames' => $cekUser->username,

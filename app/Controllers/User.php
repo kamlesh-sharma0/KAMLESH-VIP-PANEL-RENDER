@@ -34,7 +34,7 @@ class User extends BaseController
             }
         }
 
-        $this->time = new \CodeIgniter\I18n\Time;
+        $this->time = \CodeIgniter\I18n\Time::now();
         
         $this->accExpire = [
            1 => '1 Day',

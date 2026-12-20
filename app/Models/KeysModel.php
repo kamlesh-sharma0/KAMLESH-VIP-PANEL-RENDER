@@ -65,7 +65,7 @@ class KeysModel extends Model
                 return $value ? count($e) : 0;
             })
             ->format('expired', function ($value) {
-                $time = new \CodeIgniter\I18n\Time;
+                $time = \CodeIgniter\I18n\Time::now();
                 return $value ? $time::parse($value)->toLocalizedString('d MMM yy - H:m') : '';
             })
             ->toJson(true);
