@@ -665,25 +665,30 @@ function kvl_bot_linked_user(string $chatId): ?array
 {
     $pdo = kvl_db();
     try {
-        $st = $pdo->prepare('SELECT username FROM telegram_links WHERE telegram_id=? LIMIT 1');
+        $st = $pdo->prepare('SELECT id_users, username FROM telegram_links WHERE telegram_id=? LIMIT 1');
         $st->execute([$chatId]);
-        $name = (string)$st->fetchColumn();
-        if ($name !== '') {
+        $link = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$link) return null;
+        $uid = (int)($link['id_users'] ?? 0);
+        $lname = (string)($link['username'] ?? '');
+        if ($lname !== '') {
             $st2 = $pdo->prepare('SELECT * FROM kvl_users WHERE LOWER(username)=LOWER(?) LIMIT 1');
-            $st2->execute([$name]);
+            $st2->execute([$lname]);
             $u = $st2->fetch(PDO::FETCH_ASSOC);
             if ($u && (int)($u['status'] ?? 1) === 1) return $u;
-            if (!$u) {
-                $st3 = $pdo->prepare('SELECT id_users AS id, username, fullname, level, saldo, status FROM users WHERE LOWER(username)=LOWER(?) LIMIT 1');
-                $st3->execute([$name]);
-                $v = $st3->fetch(PDO::FETCH_ASSOC);
-                if ($v && (int)($v['status'] ?? 1) === 1) {
-                    return [
-                        'id'=>(int)$v['id'], 'username'=>$v['username'], 'fullname'=>$v['fullname'],
-                        'role'=>((int)$v['level']===1?'owner':((int)$v['level']===2?'admin':'reseller')),
-                        'saldo'=>(int)$v['saldo'], 'status'=>(int)$v['status']
-                    ];
-                }
+        }
+        if ($uid > 0) {
+            $st3 = $pdo->prepare('SELECT * FROM kvl_users WHERE id=? LIMIT 1');
+            $st3->execute([$uid]);
+            $u = $st3->fetch(PDO::FETCH_ASSOC);
+            if ($u && (int)($u['status'] ?? 1) === 1) return $u;
+            $st4 = $pdo->prepare('SELECT id_users AS id, username, fullname, level, saldo, status FROM users WHERE id_users=? LIMIT 1');
+            $st4->execute([$uid]);
+            $v = $st4->fetch(PDO::FETCH_ASSOC);
+            if ($v && (int)($v['status'] ?? 1) === 1) {
+                return ['id'=>(int)$v['id'],'username'=>$v['username'],'fullname'=>$v['fullname'],
+                    'role'=>((int)$v['level']===1?'owner':((int)$v['level']===2?'admin':'reseller')),
+                    'saldo'=>(int)$v['saldo'],'status'=>(int)$v['status']];
             }
         }
     } catch (Throwable $e) {}
