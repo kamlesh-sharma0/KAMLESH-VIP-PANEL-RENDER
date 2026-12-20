@@ -206,7 +206,8 @@ function kvl_bot_make_key(array $user, int $hours, int $maxDevices, string $game
     if ($exists->fetch()) return ['ok'=>false,'error'=>'KEY CODE ALREADY EXISTS'];
 
     $now = gmdate('c');
-    $expires = $hours > 0 ? gmdate('c', time() + ($hours * 3600)) : null;
+    // Timer starts only on first device connect (panel behaviour).
+    $expires = null;
     $id = (int)(microtime(true) * 1000) + random_int(1,999);
     $pdo->prepare('INSERT INTO kvl_keys (id, code, game, plan_label, devices, max_devices, status, created_label, owner_id, expires_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?, ?,?,?,?,?)')
         ->execute([$id,$code,$game,$label,0,max(1,$maxDevices),'unused','Just now',(int)$user['id'],$expires,$now,$now]);
@@ -214,7 +215,7 @@ function kvl_bot_make_key(array $user, int $hours, int $maxDevices, string $game
     try {
         $exists = $pdo->prepare('SELECT id_keys FROM keys_code WHERE user_key=? LIMIT 1'); $exists->execute([$code]);
         if (!$exists->fetch()) {
-            $expirySql = $hours > 0 ? gmdate('Y-m-d H:i:s', time() + ($hours * 3600)) : null;
+            $expirySql = null; // starts on first connect
             $pdo->prepare('INSERT INTO keys_code (game,user_key,duration,expired_date,max_devices,devices,status,registrator,created_at,updated_at) VALUES (?,?,?,?,?,NULL,1,?,?,?)')
                 ->execute([$game,$code,$hours,$expirySql,max(1,$maxDevices),(string)($user['username'] ?? 'KAMLESH'),$now,$now]);
         }
