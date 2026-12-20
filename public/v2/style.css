@@ -1277,3 +1277,6 @@ body.dark-ui .saldo-mini, body.dark-ui .auth-card {
 .contact-nav .i, .bot-nav .i { fill: currentColor; stroke: none; }
 
 .key-expiry { margin-top: 6px; font-size: 0.72rem; font-weight: 700; color: #b45309; }
+
+.time-preview { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 0.78rem; line-height: 1.7; border: 1px solid #fed7aa; }
+.time-preview b { color: #7c2d12; }

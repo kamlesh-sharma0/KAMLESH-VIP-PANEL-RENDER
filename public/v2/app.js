@@ -1016,15 +1016,29 @@ function extendModal(id) {
     <div class="modal-body">
       <p class="modal-note">${esc(k.code)} · ${esc(k.game)} · ${esc(k.planLabel)}</p>
       <label class="field" style="margin-top:14px">
-        <span>Validity to add (hours)</span>
-        <input class="input" id="extHours" type="number" min="1" max="720" value="24">
+        <span>Kitna time add karein (hours)</span>
+        <input class="input" id="extHours" type="number" min="1" max="8760" value="24">
       </label>
-      <div class="note-strip" style="margin-top:12px">${ic("clock")}<span>The key becomes active again after extending.</span></div>
+      <div class="time-preview" id="extPreview"></div>
+      <div class="note-strip" style="margin-top:12px">${ic("clock")}<span>Extend ke baad key dobara active ho jayegi.</span></div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" data-close>Cancel</button>
       <button class="btn" id="doExtend">${ic("check")} Extend Key</button>
     </div>`);
+  function updateExtPreview() {
+    const h = Math.max(1, parseInt($("#extHours").value || "24", 10));
+    const seconds = h * 3600;
+    const days = Math.floor(h / 24);
+    const remH = h % 24;
+    const when = new Date(Date.now() + seconds * 1000);
+    const nice = when.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const human = (days ? days + (days === 1 ? ' day' : ' days') : '') + (remH ? (days ? ' ' : '') + remH + (remH === 1 ? ' hour' : ' hours') : '') || (h + ' hours');
+    const el = $("#extPreview");
+    if (el) el.innerHTML = '⏱ <b>' + human + '</b> (' + h + ' hours / ' + seconds.toLocaleString('en-US') + ' seconds) ke baad expire hoga.<br>🕒 Expire time: <b>' + nice + '</b>';
+  }
+  $("#extHours").addEventListener("input", updateExtPreview);
+  updateExtPreview();
   $("#doExtend").addEventListener("click", async () => {
     const hours = Math.max(1, parseInt($("#extHours").value || "24", 10));
     try {
@@ -1032,7 +1046,7 @@ function extendModal(id) {
       k.status = "active";
       closeModal();
       save(); renderAll();
-      toast(`Key extended by ${hours}h`);
+      toast(`Key ${hours}h (${(hours * 3600).toLocaleString('en-US')} sec) extend ho gayi`);
     } catch (err) {
       toast(err.message || "Extend failed", "err");
     }
