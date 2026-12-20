@@ -444,20 +444,29 @@ function kvl_bot_del_user(string $text): string
     return $st->rowCount() ? "✅ USER DELETED: <code>".kvl_bot_h($username)."</code>" : "❌ USER NOT FOUND";
 }
 
-function kvl_bot_find_chat_by_username(string $name): ?string
+function kvl_bot_find_chat_by_username(string $name, string $token = ''): ?string
 {
-    $name = trim(ltrim(trim($name), '@'));
-    if ($name === '') return null;
+    $needle = strtolower(ltrim(trim($name), '@'));
+    if ($needle === '') return null;
+
+    // 1) Chat ids captured when a person messages the bot (with their @username).
+    foreach (kvl_bot_get_json_setting('bot_chats',[]) as $cid=>$info) {
+        $u = strtolower(ltrim((string)($info['username'] ?? ''), '@'));
+        if ($u !== '' && $u === $needle) return (string)$cid;
+    }
+
     $pdo = kvl_db();
+    // 2) Panel link table.
     try {
         $st = $pdo->prepare('SELECT telegram_id FROM telegram_links WHERE LOWER(username)=LOWER(?) LIMIT 1');
-        $st->execute([$name]);
+        $st->execute([ltrim($name,'@')]);
         $id = $st->fetchColumn();
         if ($id !== false && (string)$id !== '') return (string)$id;
     } catch (Throwable $e) {}
+    // 3) Panel user -> linked chat id.
     try {
         $st = $pdo->prepare('SELECT id_users FROM users WHERE LOWER(username)=LOWER(?) LIMIT 1');
-        $st->execute([$name]);
+        $st->execute([ltrim($name,'@')]);
         $uid = (int)$st->fetchColumn();
         if ($uid > 0) {
             $st2 = $pdo->prepare('SELECT telegram_id FROM telegram_links WHERE id_users=? LIMIT 1');
@@ -466,16 +475,36 @@ function kvl_bot_find_chat_by_username(string $name): ?string
             if ($id !== false && (string)$id !== '') return (string)$id;
         }
     } catch (Throwable $e) {}
+
+    // 4) Public groups/channels (private users cannot be resolved this way).
+    if ($token !== '') {
+        $res = kvl_http_json('https://api.telegram.org/bot'.$token.'/getChat', ['chat_id'=>'@'.ltrim($name,'@')]);
+        $chatId = (string)($res['data']['result']['id'] ?? '');
+        if ($chatId !== '') return $chatId;
+    }
     return null;
 }
 
 function kvl_bot_state_get(string $chatId): array { $all=kvl_bot_get_json_setting('bot_states',[]); $v=$all[$chatId] ?? []; return is_array($v)?$v:[]; }
 function kvl_bot_state_set(string $chatId, ?array $state): void { $all=kvl_bot_get_json_setting('bot_states',[]); if($state===null||$state===[]) unset($all[$chatId]); else $all[$chatId]=$state; kvl_bot_save_json_setting('bot_states',$all); }
-function kvl_bot_remember_chat(string $chatId, string $name): void {
+function kvl_bot_remember_chat(string $chatId, string $name, string $username = ''): void {
     $all=kvl_bot_get_json_setting('bot_chats',[]);
-    $all[$chatId] = ['id'=>$chatId,'name'=>$name,'seen'=>gmdate('c')];
+    $all[$chatId] = ['id'=>$chatId,'name'=>$name,'username'=>$username,'seen'=>gmdate('c')];
     if (count($all) > 500) $all = array_slice($all, -500, 500, true);
     kvl_bot_save_json_setting('bot_chats',$all);
+    $uname = substr(ltrim($username,'@'), 0, 25);
+    if ($uname !== '') {
+        try {
+            $pdo = kvl_db();
+            $now = gmdate('c');
+            $st = $pdo->prepare('INSERT INTO telegram_links (telegram_id,username,linked_at) VALUES (?,?,?)');
+            $st->execute([$chatId,$uname,$now]);
+        } catch (Throwable $e) {
+            try {
+                $pdo->prepare('UPDATE telegram_links SET username=?, linked_at=? WHERE telegram_id=?')->execute([$uname,gmdate('c'),$chatId]);
+            } catch (Throwable $e2) {}
+        }
+    }
 }
 
 function kvl_bot_duration_buttons(string $prefix): array {
@@ -657,11 +686,11 @@ function kvl_bot_handle_owner_command(string $token, string $chatId, string $tex
         $lookupName = ltrim(trim($text), '@');
     }
     if ($lookupName !== '') {
-        $foundChat = kvl_bot_find_chat_by_username($lookupName);
+        $foundChat = kvl_bot_find_chat_by_username($lookupName, $token);
         if ($foundChat !== null) {
             kvl_bot_send($token,$chatId,"🆔 <b>CHAT ID MIL GAYA</b>\n━━━━━━━━━━━━━━━━━━━━\n👤 Username: <code>".kvl_bot_h($lookupName)."</code>\n🆔 Chat ID: <code>".kvl_bot_h($foundChat)."</code>\n━━━━━━━━━━━━━━━━━━━━");
         } else {
-            kvl_bot_send($token,$chatId,"❌ <code>".kvl_bot_h($lookupName)."</code> ka Chat ID nahi mila.\n\nPehle us user ko ADD USER karke Chat ID save karo.");
+            kvl_bot_send($token,$chatId,"❌ <code>".kvl_bot_h($lookupName)."</code> ka Chat ID nahi mila.\n\nPehle us user ko bot par <b>/start</b> bhejna padega — tab uska username aur Chat ID save ho jayenge, phir yahan se nikal sakoge.");
         }
         return true;
     }
@@ -728,7 +757,7 @@ function kvl_bot_webhook(): void
         kvl_bot_answer_cb($token,$cbId);
         $isOwnerChat = ((string)$chatId === (string)$ownerChat);
         $owner = kvl_bot_owner_user();
-        kvl_bot_remember_chat((string)$chatId, $fromName);
+        kvl_bot_remember_chat((string)$chatId, $fromName, (string)($from['username'] ?? ''));
 
         if ($data === 'cancel') { kvl_bot_state_set((string)$chatId,null); kvl_bot_send($token,$chatId,"✅ CANCELLED"); kvl_json(['ok'=>true]); return; }
 
@@ -787,7 +816,7 @@ function kvl_bot_webhook(): void
     $chat=$msg['chat'] ?? []; $chatId=(string)($chat['id'] ?? $fromId); $chatType=(string)($chat['type'] ?? 'private');
     if ($chatType !== 'private' || $text==='') { kvl_json(['ok'=>true]); return; }
 
-    kvl_bot_remember_chat((string)$chatId, $fromName);
+    kvl_bot_remember_chat((string)$chatId, $fromName, $username);
     $isOwnerChat = ((string)$chatId === (string)$ownerChat);
     $lower = mb_strtolower(trim($text));
 
