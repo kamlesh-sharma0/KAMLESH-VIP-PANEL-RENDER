@@ -504,7 +504,7 @@ if ($path === 'referral/create' && $method === 'POST') {
     $codeHash = oldHash($label);
     $expiry = date('Y-m-d H:i:s', strtotime('+' . max(1, $days) . ' days'));
     $ok = q("INSERT INTO referral_code (code, \"Referral\", set_saldo, level, unlimited, used_count, created_by, acc_expiration)
-             VALUES ('" . esc($codeHash) . "', '" . esc($label) . "', $saldo, $level, 0, 0, 'srcwala1', '" . esc($expiry) . "')");
+             VALUES ('" . esc($codeHash) . "', '" . esc($label) . "', $saldo, $level, 0, 0, '" . esc(tokenUser() ?: 'srcwala1') . "', '" . esc($expiry) . "')");
     j($ok ? ['ok' => true, 'code' => $label] : ['error' => 'Failed'], $ok ? 200 : 500);
 }
 

@@ -1716,16 +1716,24 @@ $("#passwordForm").addEventListener("submit", async (e) => {
   }
 });
 
-$("#refForm").addEventListener("submit", (e) => {
+$("#refForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const btn = e.target.querySelector('button[type="submit"]');
+  if (btn) btn.disabled = true;
   const saldo = Math.max(0, parseInt($("#refSaldo").value || "0", 10));
   const days = Math.max(1, parseInt($("#refDays").value || "30", 10));
-  const level = $("#refLevel").value;
-  let code;
-  do { code = "KML" + randCode(5); } while (state.refs.some(r => r.code === code));
-  state.refs.unshift({ id: Date.now(), code, level, saldo, days, used: 0, created: "Just now" });
-  save(); renderRefs();
-  toast("Referral " + code + " created");
+  const levelText = $("#refLevel").value;
+  const level = levelText === "Owner" ? 1 : levelText === "Admin" ? 2 : 3;
+  try {
+    // Code DB me save hota hai — local state me nahi, warna refresh par gayab ho jata tha.
+    const data = await api("/referral/create", { method: "POST", body: { saldo, days, level } });
+    await refreshFromServer(); // DB se fresh refs lo, reload ke baad bhi dikhein
+    toast("Referral " + data.code + " created");
+  } catch (err) {
+    toast(err.message || "Create failed", "err");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 });
 
 $("#currencySel").addEventListener("change", (e) => {
