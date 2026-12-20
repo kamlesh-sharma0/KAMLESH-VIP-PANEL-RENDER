@@ -205,14 +205,6 @@ function applyServerState(data) {
     state.userPerms = data.user.perms || {};
     state.saldo = (data.user.saldo !== undefined) ? data.user.saldo : state.saldo;
   }
-  // Telegram chat id from old DB -> bot page.
-  const botInput = $("#botChatId");
-  if (botInput && state.telegramChatId) botInput.value = state.telegramChatId;
-  const botStatus = $("#botPageStatus");
-  if (botStatus && state.telegramChatId) {
-    botStatus.textContent = "Linked · " + state.telegramChatId;
-    botStatus.className = "pill pill-green";
-  }
   applyBrand();
 }
 
@@ -868,12 +860,6 @@ function go(page, opts = {}) {
   if (page === "bots") renderBots();
   if (page === "notifications") renderNotifications();
   if (page === "settings" || page === "owner") renderBrandInputs();
-  if (page === "bot") {
-    const bi = $("#botChatId");
-    if (bi && state.telegramChatId) bi.value = state.telegramChatId;
-    const st = $("#botPageStatus");
-    if (st && state.telegramChatId) { st.textContent = "Linked · " + state.telegramChatId; st.className = "pill pill-green"; }
-  }
 }
 
 function openSidebar() {
@@ -896,7 +882,7 @@ function showShell(name, opts = {}) {
   applyRole();
   let page = opts.page || "dashboard";
   try { if (!opts.page) page = localStorage.getItem("kamlesh_vip_last_page") || "dashboard"; } catch (e) {}
-  const allowed = ["dashboard","keys","pricing","owner","users","referral","settings","notifications","bot"];
+  const allowed = ["dashboard","keys","pricing","owner","users","referral","bots","settings","notifications"];
   if (!allowed.includes(page)) page = "dashboard";
   // permission guards
   if ((page === "owner" || page === "pricing") && !isOwnerRole()) page = "dashboard";
@@ -1661,36 +1647,11 @@ $("#settingsForm").addEventListener("submit", (e) => {
 // Floating Telegram button + sidebar Bot -> open Settings Telegram card.
 function openTelegramPage(e) {
   if (e) e.preventDefault();
-  try { go("bot"); } catch (err) { console.warn('bot page:', err); }
-  setTimeout(() => {
-    const input = $("#botChatId");
-    if (input) {
-      if (state.telegramChatId) input.value = state.telegramChatId;
-      input.focus();
-    }
-  }, 120);
+  try { go("bots"); } catch (err) { console.warn('bot board:', err); }
 }
 $("#tgFab").addEventListener("click", openTelegramPage);
 $("#botNavBtn").addEventListener("click", openTelegramPage);
 
-// Bot page chat-id link (same old DB table).
-$("#botPageForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const chatId = ($("#botChatId").value || "").trim();
-  if (!/^[0-9]{5,20}$/.test(chatId)) { toast("Valid Chat ID daalo", "err"); return; }
-  try {
-    await api("/telegram/link", { method: "POST", body: { chatId } });
-    state.telegramChatId = chatId;
-    save();
-    const st = $("#botPageStatus");
-    if (st) { st.textContent = "Linked · " + chatId; st.className = "pill pill-green"; }
-    toast("Telegram linked — ab bot use kar sakte ho");
-  } catch (err) {
-    toast(err.message || "Link failed", "err");
-  }
-});
-
-// Telegram chat-id linking (old DB table, old bot system).
 // Own username / full name edit (same old DB).
 $("#saveProfileBtn").addEventListener("click", async () => {
   const username = ($("#secUsername").value || "").trim();

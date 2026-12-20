@@ -177,7 +177,7 @@
 
       <div class="nav-section">SYSTEM</div>
       <button class="nav-link" data-page="settings"><svg class="i"><use href="#i-gear"/></svg> Settings</button>
-      <button class="nav-link bot-nav" id="botNavBtn" data-page="bot"><svg class="i"><use href="#i-telegram"/></svg> Bot</button>
+      <button class="nav-link bot-nav" id="botNavBtn" data-page="bots"><svg class="i"><use href="#i-send"/></svg> Bot Board</button>
       <button class="nav-link" id="logoutBtn"><svg class="i"><use href="#i-logout"/></svg> Logout</button>
 
       <a class="nav-link contact-nav" href="https://t.me/KAMLESHMODZZ" target="_blank" rel="noopener"><svg class="i"><use href="#i-send"/></svg> Contact Owner</a>
@@ -798,37 +798,26 @@
 
       </section>
 
-      <!-- Bot page (sibling of other pages, outside Settings) -->
-      <section class="page hidden" id="page-bot">
+      <!-- Bot Board (loader wala bot-create system; chat-id link hata diya gaya) -->
+      <section class="page hidden" id="page-bots">
         <div class="page-head">
           <div>
-            <h1>Telegram Bot</h1>
-            <p class="sub">Apna Chat ID link karo aur bot use karo.</p>
+            <h1>Bot Board</h1>
+            <p class="sub"></p>
+          </div>
+          <div class="head-actions">
+            <button class="btn" id="addBotBtn"><svg class="i"><use href="#i-plus"/></svg> Create Bot</button>
           </div>
         </div>
         <section class="card">
           <div class="card-head">
             <div class="card-title">
-              <span class="icon-tile sky"><svg class="i"><use href="#i-telegram"/></svg></span>
-              <div>Connect your bot</div>
+              <span class="icon-tile violet"><svg class="i"><use href="#i-send"/></svg></span>
+              <div>My Bots</div>
             </div>
-            <span class="pill pill-blue" id="botPageStatus">Not linked</span>
+            <span class="pill pill-blue" id="botCount">0</span>
           </div>
-          <div class="stack" style="padding:20px">
-            <div class="bot-hero">
-              <span class="bot-hero-logo"><svg class="i"><use href="#i-telegram"/></svg></span>
-              <div>
-                <b>SRCWALA BOT</b>
-                <div class="small muted">@SRCWALA1_KEY_bot</div>
-              </div>
-            </div>
-            <form id="botPageForm" class="stack">
-              <label class="field"><span>Chat ID</span><input class="input" inputmode="numeric" pattern="[0-9]*" id="botChatId" placeholder="Chat ID" autocomplete="off"></label>
-              <button class="btn" type="submit"><svg class="i"><use href="#i-link"/></svg> Link Telegram</button>
-            </form>
-            <a class="btn btn-soft" href="https://t.me/SRCWALA1_KEY_bot" target="_blank" rel="noopener"><svg class="i"><use href="#i-telegram"/></svg> Open Bot</a>
-            <p class="text-muted small">Chat ID bot ke welcome message me milta hai.</p>
-          </div>
+          <div class="row-list" id="botList"></div>
         </section>
       </section>
 
