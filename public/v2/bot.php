@@ -322,6 +322,128 @@ function kvl_bot_add_user_by_chat(string $chatId, int $saldo, array $actor): arr
     return ['ok'=>true,'username'=>$username,'id'=>$uid];
 }
 
+function kvl_bot_users_text(): string
+{
+    $rows = kvl_db()->query("SELECT username, role, saldo, status FROM kvl_users ORDER BY id DESC LIMIT 20")->fetchAll();
+    $lines = ["👥 <b>USERS</b>", "━━━━━━━━━━━━━━━━━━━━"];
+    foreach ($rows as $r) {
+        $bal = ($r['role'] === 'owner') ? 'UNLIMITED' : kvl_bot_fmt_money($r['saldo']);
+        $st = ((int)$r['status'] === 1) ? 'ACTIVE' : 'BANNED';
+        $lines[] = "<b>".kvl_bot_h($r['username'])."</b>\n".kvl_bot_h(strtoupper((string)$r['role']))." | ".$bal." | ".$st;
+    }
+    $lines[] = "━━━━━━━━━━━━━━━━━━━━";
+    return implode("\n", $lines);
+}
+function kvl_bot_add_ref(string $text, array $actor): string
+{
+    $parts = preg_split('/\s+/', trim($text));
+    // formats:
+    // /addref CODE ROLE DAYS BALANCE
+    // /addref CODE DAYS BALANCE  (role defaults reseller)
+    // /addref CODE ROLE SALDO DAYS (legacy)
+    $code = strtoupper(trim($parts[1] ?? ''));
+    $p2 = strtolower(trim($parts[2] ?? ''));
+    $p3 = $parts[3] ?? null;
+    $p4 = $parts[4] ?? null;
+    $role = 'reseller'; $days = 30; $saldo = 0;
+
+    if ($code==='' || !preg_match('/^[A-Z0-9_-]{3,30}$/',$code)) {
+        return "❌ FORMAT GALAT\n\nFORMAT: <code>CODE ROLE DAYS BALANCE</code>\nEXAMPLE: <code>VIP10 reseller 60 99999</code>";
+    }
+
+    if (in_array($p2, ['reseller','admin','owner'], true)) {
+        $role = $p2;
+        // detect if p3 is days and p4 is balance (new) or saldo then days (legacy)
+        $n3 = is_numeric($p3) ? (int)$p3 : 0;
+        $n4 = is_numeric($p4) ? (int)$p4 : 30;
+        // Heuristic: if 4th arg is big (>=1000) or 3rd arg <= 366 and 4th >= 0, treat as DAYS BALANCE
+        // But also support legacy CODE ROLE SALDO DAYS
+        if ($p4 !== null && is_numeric($p3) && is_numeric($p4)) {
+            // if third looks like days (<= 999) and fourth looks like balance (>=100 or 0) prefer DAYS BALANCE
+            if ($n3 <= 999 && ($n4 >= 100 || $n4 == 0 || $n3 <= 366)) {
+                $days = max(1, $n3);
+                $saldo = max(0, $n4);
+            } else {
+                // legacy: saldo days
+                $saldo = max(0, $n3);
+                $days = max(1, $n4);
+            }
+        } else {
+            $days = is_numeric($p3) ? max(1,(int)$p3) : 30;
+            $saldo = 0;
+        }
+    } elseif (is_numeric($p2)) {
+        // CODE DAYS BALANCE
+        $days = max(1, (int)$p2);
+        $saldo = is_numeric($p3) ? max(0,(int)$p3) : 0;
+        $role = 'reseller';
+    } else {
+        return "❌ FORMAT GALAT\n\nFORMAT: <code>CODE ROLE DAYS BALANCE</code>\nEXAMPLE: <code>VIP10 reseller 60 99999</code>";
+    }
+
+    // permission rules
+    $actorRole = strtolower((string)($actor['role'] ?? 'reseller'));
+    $actorUser = strtolower((string)($actor['username'] ?? ''));
+    $isMainOwner = ($actorUser === 'kamlesh');
+    if ($actorRole === 'reseller') return "❌ RESELLER REFERRAL NAHI BANA SAKTA";
+    if ($actorRole === 'admin' && $role !== 'reseller') return "❌ ADMIN SIRF RESELLER REFERRAL BANA SAKTA HAI";
+    if ($actorRole === 'owner' && !$isMainOwner) {
+        // owner-role created via referral: allow same as owner for referral creation
+    }
+
+    $pdo=kvl_db(); $st=$pdo->prepare('SELECT id FROM kvl_refs WHERE code=? LIMIT 1'); $st->execute([$code]);
+    if ($st->fetch()) return "❌ REFERRAL CODE ALREADY EXISTS";
+    $id=(int)(microtime(true)*1000)+random_int(1,999);
+    $pdo->prepare('INSERT INTO kvl_refs (id, code, role, saldo, days, used, max_uses, created_label, created_by, created_at) VALUES (?,?,?,?,?,0,1,?,?,?)')
+        ->execute([$id,$code,$role,$saldo,max(1,$days),'Just now',(int)$actor['id'], gmdate('c')]);
+    try {
+        $lvl = $role === 'owner' ? 1 : ($role === 'admin' ? 2 : 3);
+        $hash = md5('XquxmymXDtWRA66D' . $code);
+        $exp = gmdate('Y-m-d H:i:s', time() + max(1,$days) * 86400);
+        $pdo->prepare('INSERT INTO referral_code (code,"Referral",set_saldo,level,unlimited,used_count,created_by,acc_expiration) VALUES (?,?,?,?,0,0,?,?)')
+            ->execute([$hash,$code,$saldo,$lvl,(string)($actor['username'] ?? 'KAMLESH'),$exp]);
+    } catch (Throwable $e) {}
+    return "✅ <b>REFERRAL ADDED</b>\n━━━━━━━━━━━━━━━━━━━━\nCODE: <code>".kvl_bot_h($code)."</code>\nROLE: ".kvl_bot_h(strtoupper($role))."\nDAYS: ".max(1,$days)."\nBALANCE: ".kvl_bot_fmt_money($saldo)."\n━━━━━━━━━━━━━━━━━━━━";
+}
+function kvl_bot_del_ref(string $text): string
+{
+    $parts=preg_split('/\s+/', trim($text)); $code=strtoupper(trim($parts[1] ?? ''));
+    if ($code==='') return "❌ FORMAT: <code>VIP10</code>";
+    $pdo=kvl_db(); $st=$pdo->prepare('DELETE FROM kvl_refs WHERE code=?'); $st->execute([$code]);
+    try { $pdo->prepare('DELETE FROM referral_code WHERE code=?')->execute([md5('XquxmymXDtWRA66D'.$code)]); } catch (Throwable $e) {}
+    return $st->rowCount() ? "✅ REFERRAL DELETED: <code>".kvl_bot_h($code)."</code>" : "❌ REFERRAL NOT FOUND";
+}
+function kvl_bot_add_user(string $text, array $owner): string
+{
+    $parts=preg_split('/\s+/', trim($text));
+    $username=strtolower(trim($parts[1] ?? '')); $pass=(string)($parts[2] ?? ''); $role=strtolower(trim($parts[3] ?? 'reseller')); $saldo=(int)($parts[4] ?? 0);
+    if ($username==='' || $pass==='') return "❌ FORMAT: <code>username password reseller 0</code>";
+    if (!preg_match('/^[a-z0-9_]{4,25}$/',$username)) return "❌ USERNAME INVALID (4-25, a-z 0-9 _)";
+    if (strlen($pass) < 6) return "❌ PASSWORD MIN 6 CHARS";
+    if (!in_array($role,['reseller','admin','owner'],true)) $role='reseller';
+    $pdo=kvl_db(); $st=$pdo->prepare('SELECT id FROM kvl_users WHERE username=? LIMIT 1'); $st->execute([$username]);
+    if ($st->fetch()) return "❌ USERNAME ALREADY EXISTS";
+    $pdo->prepare('INSERT INTO kvl_users (username, fullname, email, password_hash, role, status, saldo, created_at, created_by) VALUES (?,?,?,?,?,1,?,?,?)')
+        ->execute([$username,$username,'',password_hash($pass,PASSWORD_DEFAULT),$role,$saldo,gmdate('c'),(int)$owner['id']]);
+    try {
+        $lvl = $role === 'owner' ? 1 : ($role === 'admin' ? 2 : 3);
+        $ph = password_hash(md5('XquxmymXDtWRA66D' . $pass), PASSWORD_DEFAULT, ['cost' => 8]);
+        $exp = gmdate('Y-m-d H:i:s', time() + 30 * 86400);
+        $pdo->prepare('INSERT INTO users (username,fullname,email,level,password,saldo,status,expiration_date) VALUES (?,?,?,?,?,?,1,?)')
+            ->execute([$username,$username,'',$lvl,$ph,$saldo,$exp]);
+    } catch (Throwable $e) {}
+    return "✅ <b>USER ADDED</b>\n━━━━━━━━━━━━━━━━━━━━\nUSERNAME: <code>".kvl_bot_h($username)."</code>\nROLE: ".kvl_bot_h(strtoupper($role))."\nBALANCE: ".kvl_bot_fmt_money($saldo)."\n━━━━━━━━━━━━━━━━━━━━";
+}
+function kvl_bot_del_user(string $text): string
+{
+    $parts=preg_split('/\s+/', trim($text)); $username=strtolower(trim($parts[1] ?? ''));
+    if ($username==='') return "❌ FORMAT: <code>username</code>";
+    if ($username==='kamlesh') return "❌ MAIN OWNER CANNOT BE DELETED";
+    $pdo=kvl_db(); $st=$pdo->prepare("DELETE FROM kvl_users WHERE username=? AND role <> 'owner'"); $st->execute([$username]);
+    try { $pdo->prepare("DELETE FROM users WHERE username=? AND level <> 1")->execute([$username]); } catch (Throwable $e) {}
+    return $st->rowCount() ? "✅ USER DELETED: <code>".kvl_bot_h($username)."</code>" : "❌ USER NOT FOUND";
+}
+
 function kvl_bot_state_get(string $chatId): array { $all=kvl_bot_get_json_setting('bot_states',[]); $v=$all[$chatId] ?? []; return is_array($v)?$v:[]; }
 function kvl_bot_state_set(string $chatId, ?array $state): void { $all=kvl_bot_get_json_setting('bot_states',[]); if($state===null||$state===[]) unset($all[$chatId]); else $all[$chatId]=$state; kvl_bot_save_json_setting('bot_states',$all); }
 function kvl_bot_remember_chat(string $chatId, string $name): void {
