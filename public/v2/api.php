@@ -172,11 +172,12 @@ if ($path === 'bootstrap') {
         $label = $hrs >= 24
             ? ((int) ($hrs / 24) . ($hrs === 24 ? ' Day' : ' Days'))
             : ($hrs . ($hrs === 1 ? ' Hour' : ' Hours'));
-        // UI statuses: unused / active / expired.
-        if ($used > 0 && (int) $k['status'] === 1) {
-            $st = 'active';
-        } elseif (! empty($k['expired_date']) && strtotime((string) $k['expired_date']) <= time()) {
+        // UI statuses: expired wins first, then active, then unused.
+        $expireTs = ! empty($k['expired_date']) ? strtotime((string) $k['expired_date']) : 0;
+        if ($expireTs > 0 && $expireTs <= time()) {
             $st = 'expired';
+        } elseif ($used > 0 && (int) $k['status'] === 1) {
+            $st = 'active';
         } else {
             $st = 'unused';
         }
@@ -189,8 +190,9 @@ if ($path === 'bootstrap') {
         elseif ($age < 3600) { $created = floor($age / 60) . ' min ago'; }
         elseif ($age < 86400) { $created = floor($age / 3600) . ' hours ago'; }
         else { $created = floor($age / 86400) . ' days ago'; }
-        // Actual expiry clock (when the key will expire), if the timer started.
+        // Expiry clock: stored value, else created_at + duration (old NULL keys).
         $expireAt = ! empty($k['expired_date']) ? strtotime((string) $k['expired_date']) : 0;
+        if ($expireAt <= 0 && $createdAt > 0) { $expireAt = $createdAt + $hrs * 3600; }
         $expiryLabel = $expireAt > 0 ? date('H:i d/m/y', $expireAt) : 'Not Started';
         $keyList[] = [
             'id' => $k['user_key'],
@@ -485,8 +487,9 @@ if ($path === 'keys/generate' && $method === 'POST') {
                 $key = $uname . '-' . $dayTag . '-' . $rand;
             } while (one("SELECT id_keys FROM keys_code WHERE user_key = '" . esc($key) . "' LIMIT 1"));
         }
-        q("INSERT INTO keys_code (user_key, game, duration, max_devices, devices, status, registrator, created_at)
-           VALUES ('" . esc($key) . "', '" . esc($game) . "', $hours, $devices, NULL, 1, '" . esc($uname) . "', NOW())");
+        $expiry = date('Y-m-d H:i:s', time() + $hours * 3600);
+        q("INSERT INTO keys_code (user_key, game, duration, max_devices, devices, status, expired_date, registrator, created_at)
+           VALUES ('" . esc($key) . "', '" . esc($game) . "', $hours, $devices, NULL, 1, '" . esc($expiry) . "', '" . esc($uname) . "', NOW())");
         $made[] = $key;
     }
     j(['ok' => true, 'keys' => $made]);
