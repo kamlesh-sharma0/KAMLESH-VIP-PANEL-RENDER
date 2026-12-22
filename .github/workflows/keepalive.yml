@@ -1,7 +1,6 @@
 name: keepalive
 
-# Render free tier sleeps after ~15 minutes without traffic.
-# Ping every 3 minutes with retries so the panel stays awake.
+# Render free tier sleeps after ~15 min idle. Ping every 3 min to stay awake.
 on:
   schedule:
     - cron: '*/3 * * * *'
@@ -14,11 +13,11 @@ jobs:
     steps:
       - name: Keep panel awake
         run: |
+          URL="https://kamlesh-vip-panel.onrender.com/login"
           for attempt in 1 2 3 4; do
-            c1=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 https://kamlesh-vip-panel.onrender.com/login || true)
-            c2=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 https://kamlesh-vip-panel.onrender.com/ || true)
-            echo "attempt ${attempt}: login=${c1} root=${c2}"
-            if [ "${c1}" = "200" ] && [ "${c2}" = "200" ]; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$URL" || true)
+            echo "attempt ${attempt}: ${code}"
+            if [ "${code}" = "200" ]; then
               exit 0
             fi
             sleep 20
