@@ -58,6 +58,11 @@ if (! function_exists('telegram_ensure_schema')) {
             $db->query('ALTER TABLE telegram_links ADD COLUMN last_text VARCHAR(64) DEFAULT NULL');
         }
 
+        // Telegram @username column (matches panel registration form).
+        if ($db->tableExists('telegram_links') && ! $db->fieldExists('tg_username', 'telegram_links')) {
+            $db->query('ALTER TABLE telegram_links ADD COLUMN tg_username VARCHAR(64) DEFAULT NULL');
+        }
+
         if (! $db->tableExists('telegram_link_codes')) {
             if ($isPostgres) {
                 $db->query(

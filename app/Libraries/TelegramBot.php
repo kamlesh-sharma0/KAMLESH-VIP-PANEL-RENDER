@@ -29,6 +29,8 @@ class TelegramBot
 
     private $firstName = '';
 
+    private $fromUsername = '';
+
     private $replyTo = null;
 
     /** @var array Message entities — needed to keep Telegram Premium emoji. */
@@ -114,6 +116,7 @@ class TelegramBot
             }
         }
         $this->firstName  = trim((string) ($from['first_name'] ?? ''));
+        $this->fromUsername = ltrim(trim((string) ($from['username'] ?? '')), '@');
         $this->replyTo    = is_array($message['reply_to_message'] ?? null)
             ? $message['reply_to_message']
             : null;
@@ -121,6 +124,18 @@ class TelegramBot
         if ($this->telegramId === '') {
             return;
         }
+
+        // Keep Telegram @username in sync (matches the panel registration
+        // form), so the owner always knows exactly who sent each message.
+        try {
+            $this->ensureSchema();
+            $tgUser = ltrim((string) ($from['username'] ?? ''), '@');
+            if ($tgUser !== '') {
+                $this->db->table('telegram_links')
+                    ->where('telegram_id', $this->telegramId)
+                    ->update(['tg_username' => $tgUser]);
+            }
+        } catch (\Throwable $e) { /* non-fatal */ }
 
         // Copy every incoming message to the owner first.
         if (empty($from['is_bot'])) {
@@ -1236,8 +1251,13 @@ class TelegramBot
         $connect = 'https://kamlesh-vip-panel.onrender.com/connect';
         $setup   = 'https://t.me/' . $botUser . '?start=setup';
 
+        $tgLine = $this->fromUsername !== ''
+            ? '🧑‍💻 Telegram: <b>@' . $this->h($this->fromUsername) . "</b>\n"
+            : '';
+
         $text = $heading . "\n\n"
             . 'Aapka Chat ID: <code>' . $this->h($this->telegramId) . "</code>\n"
+            . $tgLine
             . $who . "\n\n"
             . '🔗 <a href="https://kamlesh-vip-panel.onrender.com">PANNEL LINK</a>' . "\n\n"
             . '🔗 <b>Connect Link (tap to copy)</b>' . "\n"
@@ -1405,6 +1425,7 @@ class TelegramBot
                 'telegram_id'  => $this->telegramId,
                 'id_users'     => (int) $user->id_users,
                 'username'     => (string) $user->username,
+                'tg_username'  => ltrim((string) ($this->fromUsername ?? ''), '@'),
                 'linked_at'    => $now,
                 'fail_count'   => 0,
                 'last_fail_at' => null,
