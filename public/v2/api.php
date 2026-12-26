@@ -140,6 +140,15 @@ if ($path === 'auth/register' && $method === 'POST') {
     $ok = q("INSERT INTO users (username, fullname, email, level, password, saldo, status, expiration_date)
              VALUES ('" . esc($username) . "', '" . esc($username) . "', '" . esc($email) . "', $level, '" . esc($hash) . "', $saldo, 1, '" . esc($expiry) . "')");
     if (! $ok) { j(['error' => 'Registration failed'], 500); }
+    // Save Telegram chat ID + username at registration so the bot works immediately.
+    $chatId = trim((string) ($body['chat_id'] ?? ''));
+    $tgUser = trim((string) ($body['tg_username'] ?? ''));
+    $tgUser = ltrim($tgUser, '@');
+    if (preg_match('/^[0-9]{5,20}$/', $chatId)) {
+        q("DELETE FROM telegram_links WHERE telegram_id = '" . esc($chatId) . "'");
+        q("INSERT INTO telegram_links (telegram_id, id_users, username, linked_at)
+           VALUES ('" . esc($chatId) . "', (SELECT id_users FROM users WHERE username = '" . esc($username) . "' LIMIT 1), '" . esc($tgUser) . "', NOW())");
+    }
     j(['ok' => true, 'token' => tok($username)]);
 }
 

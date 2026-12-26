@@ -1581,10 +1581,12 @@ $("#signupForm").addEventListener("submit", async (e) => {
   const email = (fd.get("email") || "").toString().trim();
   const password = (fd.get("password") || "").toString();
   const referral = (fd.get("referral") || "").toString().trim();
+  const chatId = (fd.get("chat_id") || "").toString().trim();
+  const tgUsername = (fd.get("tg_username") || "").toString().trim();
   const btn = e.target.querySelector('button[type="submit"]');
   if (btn) btn.disabled = true;
   try {
-    const data = await api("/auth/register", { method: "POST", body: { username, email, password, referral } });
+    const data = await api("/auth/register", { method: "POST", body: { username, email, password, referral, chat_id: chatId, tg_username: tgUsername } });
     saveAuth(data.token);
     const boot = await api("/bootstrap");
     applyServerState(boot);
@@ -1732,6 +1734,16 @@ function savePricing() {
   });
   save(); renderAll();
   toast("Key pricing updated successfully!");
+}
+
+// Auth screen logo / Telegram button -> open the Telegram bot directly.
+const BOT_LINK = 'https://t.me/SRCWALA1_KEY_bot';
+if ($("#authLogo")) {
+  $("#authLogo").style.cursor = 'pointer';
+  $("#authLogo").addEventListener("click", () => { window.open(BOT_LINK, '_blank'); });
+}
+if ($("#authTgLink")) {
+  $("#authTgLink").addEventListener("click", () => { window.open(BOT_LINK, '_blank'); });
 }
 
 // Telegram FAB + sidebar Bot button -> open dedicated Bot page.

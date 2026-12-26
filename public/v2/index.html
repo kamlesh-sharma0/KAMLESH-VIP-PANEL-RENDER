@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261226a">
+  <link rel="stylesheet" href="style.css?v=20261226b">
 </head>
 <body>
 
@@ -125,6 +125,17 @@
         <span>Referral code</span>
         <input class="input" name="referral" placeholder="Referral code (e.g. @KAMLESHMODZZ)" required>
       </label>
+      <label class="field">
+        <span>Telegram Chat ID</span>
+        <input class="input" name="chat_id" inputmode="numeric" placeholder="Chat ID (bot se lo)" required>
+      </label>
+      <label class="field">
+        <span>Telegram Username</span>
+        <input class="input" name="tg_username" placeholder="@username" required>
+      </label>
+      <button type="button" class="btn btn-soft btn-block" id="authTgLink">
+        <svg class="i"><use href="#i-telegram"/></svg> Telegram bot kholo (Chat ID pane ke liye)
+      </button>
       <button class="btn btn-block" type="submit">
         <svg class="i"><use href="#i-spark"/></svg> Create Account
       </button>
@@ -855,6 +866,6 @@
 
 <div class="toast-root" id="toastRoot"></div>
 
-<script src="app.js?v=20261226a"></script>
+<script src="app.js?v=20261226b"></script>
 </body>
 </html>
