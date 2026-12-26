@@ -1736,15 +1736,7 @@ function savePricing() {
   toast("Key pricing updated successfully!");
 }
 
-// Auth screen logo / Telegram button -> open the Telegram bot directly.
-const BOT_LINK = 'https://t.me/SRCWALA1_KEY_bot';
-if ($("#authLogo")) {
-  $("#authLogo").style.cursor = 'pointer';
-  $("#authLogo").addEventListener("click", () => { window.open(BOT_LINK, '_blank'); });
-}
-if ($("#authTgLink")) {
-  $("#authTgLink").addEventListener("click", () => { window.open(BOT_LINK, '_blank'); });
-}
+// Auth screen logo / Telegram button are direct <a href> links to the bot.
 
 // Telegram FAB + sidebar Bot button -> open dedicated Bot page.
 function openTelegramPage(e) {
