@@ -878,7 +878,13 @@ function showShell(name, opts = {}) {
   applyRole();
   let page = opts.page || "dashboard";
   try { if (!opts.page) page = localStorage.getItem("kamlesh_vip_last_page") || "dashboard"; } catch (e) {}
-  const allowed = ["dashboard","keys","pricing","owner","users","referral","settings","notifications"];
+  const allowed = ["dashboard","keys","pricing","owner","users","referral","settings","notifications","bot"];
+  if (page === "bot") {
+    const bi = $("#botChatId");
+    if (bi && state.telegramChatId) bi.value = state.telegramChatId;
+    const st = $("#botPageStatus");
+    if (st && state.telegramChatId) { st.textContent = "Linked · " + state.telegramChatId; st.className = "pill pill-green"; }
+  }
   if (!allowed.includes(page)) page = "dashboard";
   // permission guards
   if ((page === "owner" || page === "pricing") && !isOwnerRole()) page = "dashboard";
@@ -1727,6 +1733,34 @@ function savePricing() {
   save(); renderAll();
   toast("Key pricing updated successfully!");
 }
+
+// Telegram FAB + sidebar Bot button -> open dedicated Bot page.
+function openTelegramPage(e) {
+  if (e) e.preventDefault();
+  try { go("bot"); } catch (err) { console.warn('bot page:', err); }
+  setTimeout(() => {
+    const input = $("#botChatId");
+    if (input) {
+      if (state.telegramChatId) input.value = state.telegramChatId;
+      input.focus();
+    }
+  }, 120);
+}
+if ($("#tgFab")) $("#tgFab").addEventListener("click", openTelegramPage);
+if ($("#botNavBtn")) $("#botNavBtn").addEventListener("click", openTelegramPage);
+if ($("#botPageForm")) $("#botPageForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const chatId = ($("#botChatId").value || "").trim();
+  if (!/^[0-9]{5,20}$/.test(chatId)) { toast("Valid Chat ID daalo", "err"); return; }
+  try {
+    await api("/telegram/link", { method: "POST", body: { chatId } });
+    state.telegramChatId = chatId;
+    save();
+    const st = $("#botPageStatus");
+    if (st) { st.textContent = "Linked · " + chatId; st.className = "pill pill-green"; }
+    toast("Telegram linked — ab bot use kar sakte ho");
+  } catch (err) { toast(err.message || "Link failed", "err"); }
+});
 
 /* ------------------------------ boot ------------------------------ */
 // Auto logout after 30 minutes from login (like the old panel).

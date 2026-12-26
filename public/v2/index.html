@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261220b">
+  <link rel="stylesheet" href="style.css?v=20261226a">
 </head>
 <body>
 
@@ -177,6 +177,7 @@
 
       <div class="nav-section">SYSTEM</div>
       <button class="nav-link" data-page="settings"><svg class="i"><use href="#i-gear"/></svg> Settings</button>
+      <button class="nav-link bot-nav" id="botNavBtn" data-page="bot"><svg class="i"><use href="#i-telegram"/></svg> Bot</button>
       <button class="nav-link" id="logoutBtn"><svg class="i"><use href="#i-logout"/></svg> Logout</button>
 
       <a class="nav-link contact-nav" href="https://t.me/KAMLESHMODZZ" target="_blank" rel="noopener"><svg class="i"><use href="#i-send"/></svg> Contact Owner</a>
@@ -801,6 +802,45 @@
     </main>
   </div>
 
+  <!-- Telegram Bot page -->
+  <section class="page hidden" id="page-bot">
+    <div class="page-head">
+      <div>
+        <h1>Telegram Bot</h1>
+        <p class="sub">Apna Chat ID link karo aur bot use karo.</p>
+      </div>
+    </div>
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">
+          <span class="icon-tile sky"><svg class="i"><use href="#i-telegram"/></svg></span>
+          <div>Connect your bot</div>
+        </div>
+        <span class="pill pill-blue" id="botPageStatus">Not linked</span>
+      </div>
+      <div class="stack" style="padding:20px">
+        <div class="bot-hero">
+          <span class="bot-hero-logo"><svg class="i"><use href="#i-telegram"/></svg></span>
+          <div>
+            <b>SRCWALA BOT</b>
+            <div class="small muted">@SRCWALA1_KEY_bot</div>
+          </div>
+        </div>
+        <form id="botPageForm" class="stack">
+          <label class="field"><span>Chat ID</span><input class="input" inputmode="numeric" pattern="[0-9]*" id="botChatId" placeholder="Chat ID" autocomplete="off"></label>
+          <button class="btn" type="submit"><svg class="i"><use href="#i-link"/></svg> Link Telegram</button>
+        </form>
+        <a class="btn btn-soft" href="https://t.me/SRCWALA1_KEY_bot" target="_blank" rel="noopener"><svg class="i"><use href="#i-telegram"/></svg> Open Bot</a>
+        <p class="text-muted small">Chat ID bot ke welcome message me milta hai.</p>
+      </div>
+    </section>
+  </section>
+
+  <!-- Floating Telegram button -->
+  <button type="button" class="tg-fab" id="tgFab" title="Connect Telegram bot" aria-label="Connect Telegram bot">
+    <svg class="i"><use href="#i-telegram"/></svg>
+  </button>
+
   <!-- mobile bottom nav -->
   <nav class="bottomnav" id="bottomNav">
     <button class="active" data-page="dashboard"><svg class="i"><use href="#i-home"/></svg><span>Home</span></button>
@@ -815,6 +855,6 @@
 
 <div class="toast-root" id="toastRoot"></div>
 
-<script src="app.js?v=20261220b"></script>
+<script src="app.js?v=20261226a"></script>
 </body>
 </html>
