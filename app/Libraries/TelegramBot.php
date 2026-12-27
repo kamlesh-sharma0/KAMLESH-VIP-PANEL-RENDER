@@ -415,7 +415,7 @@ class TelegramBot
      */
     private function answerBasics(string $text, string $lower): bool
     {
-        $panel = 'https://kamlesh-vip-panel.onrender.com';
+        $panel = 'https://kamlesh-free-panel.onrender.com';
         $faq = null;
 
         // Panel / website / link kahan hai?
@@ -854,7 +854,7 @@ class TelegramBot
         // Append the standard footer to every broadcast: connect link,
         // referral code and the setup-video link (once available).
         $botUser = TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot');
-        $connect  = 'https://kamlesh-vip-panel.onrender.com/connect';
+        $connect  = 'https://kamlesh-free-panel.onrender.com/connect';
         $setup    = 'https://t.me/' . $botUser . '?start=setup';
         $footerPlain = "\n\n🔗 Connect Link\n" . $connect
             . "\n\n🎁 Referral Code\n@KAMLESHMODZZ"
@@ -1221,7 +1221,7 @@ class TelegramBot
                 $bu = TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot');
                 $custom .= "\n\n"
                     . '🔗 <b>Connect Link (tap to copy)</b>' . "\n"
-                    . '<code>https://kamlesh-vip-panel.onrender.com/connect</code>' . "\n\n"
+                    . '<code>https://kamlesh-free-panel.onrender.com/connect</code>' . "\n\n"
                     . '🎁 <b>Referral Code (tap to copy)</b>' . "\n"
                     . '<code>@KAMLESHMODZZ</code>' . "\n\n"
                     . '🎬 <a href="https://t.me/' . $this->h($bu) . '?start=setup">Setup Video (tap to watch)</a>';
@@ -1248,7 +1248,7 @@ class TelegramBot
             : '❓ Madad';
 
         $botUser = TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot');
-        $connect = 'https://kamlesh-vip-panel.onrender.com/connect';
+        $connect = 'https://kamlesh-free-panel.onrender.com/connect';
         $setup   = 'https://t.me/' . $botUser . '?start=setup';
 
         $tgLine = $this->fromUsername !== ''
@@ -1259,7 +1259,7 @@ class TelegramBot
             . 'Aapka Chat ID: <code>' . $this->h($this->telegramId) . "</code>\n"
             . $tgLine
             . $who . "\n\n"
-            . '🔗 <a href="https://kamlesh-vip-panel.onrender.com">PANNEL LINK</a>' . "\n\n"
+            . '🔗 <a href="https://kamlesh-free-panel.onrender.com">PANNEL LINK</a>' . "\n\n"
             . '🔗 <b>Connect Link (tap to copy)</b>' . "\n"
             . '<code>' . $this->h($connect) . '</code>' . "\n\n"
             . '🎁 <b>Referral Code (tap to copy)</b>' . "\n"
