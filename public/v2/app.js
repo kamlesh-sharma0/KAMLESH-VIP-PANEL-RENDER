@@ -519,13 +519,16 @@ document.addEventListener("click", (e) => {
 function renderPricing() {
   const box = $("#pricingList");
   box.innerHTML = state.plans.map(p => `
-    <div class="plan-row" data-plan="${p.id}">
+    <div class="plan-row" data-plan="${esc(String(p.id))}">
       <div class="dur">
         <span class="tagdot"></span>
         <label class="field" style="margin:0;flex:1">
           <input class="input" data-field="label" value="${esc(p.label)}">
         </label>
       </div>
+      <label class="field" style="margin:0;width:80px" title="Hours">
+        <input class="input" data-field="hours" type="number" min="1" value="${Number(p.hours || p.duration || 24)}" placeholder="Hours">
+      </label>
       <label class="field tagcol" style="margin:0">
         <input class="input" data-field="tag" value="${esc(p.tag)}" placeholder="Tag">
       </label>
@@ -1488,10 +1491,10 @@ document.addEventListener("click", (e) => {
     }
     else if (act === "del-plan") {
       if (state.plans.length <= 1) { toast("At least one plan is required", "err"); return; }
-      const p = state.plans.find(x => x.id === id);
+      const p = state.plans.find(x => String(x.id) === String(id));
       confirmDialog("Remove plan?", `${p ? esc(p.label) : "Plan"} will be removed from pricing.`, "Remove", () => {
-        state.plans = state.plans.filter(x => x.id !== id);
-        save(); renderAll(); toast("Plan removed");
+        state.plans = state.plans.filter(x => String(x.id) !== String(id));
+        saveNow(); renderAll(); toast("Plan removed");
       });
     }
     return;
@@ -1516,8 +1519,9 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#exportCsvBtn")) { exportCsv(); return; }
   if (e.target.closest("#addUserBtn")) { if (!isOwnerRole()) { toast("Owner access required","err"); return; } addUserModal(); return; }
   if (e.target.closest("#addPlanBtn")) {
-    state.plans.push({ id: Date.now(), hours: 24, label: "New Plan", tag: "", per: 100 });
-    save(); renderPricing(); toast("Plan added — edit the details");
+    const hrs = 24;
+    state.plans.push({ id: String(Date.now()), hours: hrs, duration: hrs, title: "New Plan", label: "New Plan", tag: "", per: 100, price: 100, total: 100 });
+    saveNow(); renderPricing(); toast("Plan added — edit the details");
     return;
   }
   if (e.target.closest("#savePricingBtn")) { savePricing(); return; }
@@ -1723,16 +1727,23 @@ $("#safeToggle").addEventListener("change", (e) => { state.safe = e.target.check
 
 function savePricing() {
   $$("#pricingList .plan-row").forEach(row => {
-    const id = Number(row.dataset.plan);
-    const plan = state.plans.find(p => p.id === id);
+    const id = String(row.dataset.plan);
+    const plan = state.plans.find(p => String(p.id) === id);
     if (!plan) return;
     plan.label = $('[data-field="label"]', row).value.trim() || plan.label;
+    const hrsEl = $('[data-field="hours"]', row);
+    if (hrsEl) {
+      plan.hours = Math.max(1, parseInt(hrsEl.value || "24", 10));
+      plan.duration = plan.hours;
+      plan.title = plan.label;
+    }
     plan.tag = $('[data-field="tag"]', row).value.trim();
     plan.per = Math.max(0, parseInt($('[data-field="per"]', row).value || "0", 10));
+    plan.price = plan.per;
     const total = $('[data-field="total"]', row);
     if (total) total.value = plan.per;
   });
-  save(); renderAll();
+  saveNow(); renderAll();
   toast("Key pricing updated successfully!");
 }
 

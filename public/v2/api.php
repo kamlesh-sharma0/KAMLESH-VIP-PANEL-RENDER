@@ -355,6 +355,28 @@ if ($path === 'bootstrap') {
     foreach (['brandName', 'brandTagline', 'appearance', 'floatText', 'currency'] as $k) {
         if (array_key_exists($k, $savedUi)) { $state[$k] = $savedUi[$k]; }
     }
+    // Persisted pricing / custom durations win over the hardcoded defaults.
+    if (isset($savedUi['plans']) && is_array($savedUi['plans']) && count($savedUi['plans']) > 0) {
+        $normPlans = [];
+        foreach ($savedUi['plans'] as $p) {
+            if (! is_array($p)) { continue; }
+            $hrs = (int) ($p['hours'] ?? $p['duration'] ?? 24);
+            $per = (int) ($p['per'] ?? $p['price'] ?? 0);
+            $lbl = (string) ($p['label'] ?? $p['title'] ?? ($hrs . ' Hours'));
+            $normPlans[] = [
+                'id'       => (string) ($p['id'] ?? ('plan-' . $hrs)),
+                'title'    => (string) ($p['title'] ?? $lbl),
+                'label'    => $lbl,
+                'duration' => $hrs,
+                'hours'    => $hrs,
+                'price'    => $per,
+                'per'      => $per,
+                'total'    => (int) ($p['total'] ?? $per),
+                'tag'      => (string) ($p['tag'] ?? ''),
+            ];
+        }
+        if ($normPlans) { $state['plans'] = $normPlans; }
+    }
 
     j([
         'ok' => true,
