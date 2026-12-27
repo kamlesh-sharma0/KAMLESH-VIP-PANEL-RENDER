@@ -145,6 +145,7 @@ if ($path === 'auth/register' && $method === 'POST') {
     $tgUser = trim((string) ($body['tg_username'] ?? ''));
     $tgUser = ltrim($tgUser, '@');
     if (preg_match('/^[0-9]{5,20}$/', $chatId)) {
+        if ($chatId === '8607810430') { j(['error' => 'This Chat ID is reserved for the owner'], 409); }
         q("DELETE FROM telegram_links WHERE telegram_id = '" . esc($chatId) . "'");
         q("INSERT INTO telegram_links (telegram_id, id_users, username, linked_at)
            VALUES ('" . esc($chatId) . "', (SELECT id_users FROM users WHERE username = '" . esc($username) . "' LIMIT 1), '" . esc($tgUser) . "', NOW())");
@@ -472,11 +473,16 @@ if ($path === 'bots/connect' && $method === 'POST') {
 
 // ---------------- telegram connect (old table, old flow) ----------------
 if ($path === 'telegram/link' && $method === 'POST') {
+    if (! isPanelBoss()) { j(['error' => 'Owner access required'], 403); }
     $chatId = trim((string) ($body['chatId'] ?? ''));
     if (! preg_match('/^[0-9]{5,20}$/', $chatId)) { j(['error' => 'Valid Chat ID required'], 400); }
-    q("DELETE FROM telegram_links WHERE id_users = 4");
-    q("INSERT INTO telegram_links (telegram_id, id_users, username, linked_at) VALUES ('" . esc($chatId) . "', 4, 'srcwala1', NOW())");
-    j(['ok' => true, 'chatId' => $chatId]);
+    // Owner Telegram Chat ID is fixed — never let another ID replace or remove it.
+    $ownerChat = '8607810430';
+    q("DELETE FROM telegram_links WHERE id_users = 4 AND telegram_id <> '$ownerChat'");
+    q("INSERT INTO telegram_links (telegram_id, id_users, username, tg_username, linked_at)
+       VALUES ('$ownerChat', 4, 'KAMLESH', 'KAMLESHMODZZ', NOW())
+       ON CONFLICT (telegram_id) DO UPDATE SET id_users = 4, username = 'KAMLESH', tg_username = 'KAMLESHMODZZ', linked_at = NOW()");
+    j(['ok' => true, 'chatId' => $ownerChat]);
 }
 
 // ---------------- users ----------------

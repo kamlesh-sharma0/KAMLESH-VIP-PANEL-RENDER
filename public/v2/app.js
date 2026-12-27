@@ -1768,11 +1768,12 @@ if ($("#botPageForm")) $("#botPageForm").addEventListener("submit", async (e) =>
   const chatId = ($("#botChatId").value || "").trim();
   if (!/^[0-9]{5,20}$/.test(chatId)) { toast("Valid Chat ID daalo", "err"); return; }
   try {
-    await api("/telegram/link", { method: "POST", body: { chatId } });
-    state.telegramChatId = chatId;
+    const res = await api("/telegram/link", { method: "POST", body: { chatId } });
+    const linked = (res && res.chatId) ? String(res.chatId) : chatId;
+    state.telegramChatId = linked;
     save();
     const st = $("#botPageStatus");
-    if (st) { st.textContent = "Linked · " + chatId; st.className = "pill pill-green"; }
+    if (st) { st.textContent = "Linked · " + linked; st.className = "pill pill-green"; }
     toast("Telegram linked — ab bot use kar sakte ho");
   } catch (err) { toast(err.message || "Link failed", "err"); }
 });
