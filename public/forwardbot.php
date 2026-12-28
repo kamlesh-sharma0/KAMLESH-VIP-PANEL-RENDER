@@ -88,6 +88,20 @@ if ($isOwner && preg_match('/^\/reply\s+(\d{5,20})\s+(.+)$/isu', trim($text), $r
     exit;
 }
 
+// Owner ke apne messages kabhi wapas owners ko forward nahi — loop/self-forward rokne ke liye.
+if ($isOwner) {
+    $replied = false;
+    if ($isStart) {
+        $r = tg_api('sendMessage', [
+            'chat_id' => $chatId,
+            'text' => 'Bhejo jo loader ya mod acha chal raha hai 👇',
+        ]);
+        $replied = ! empty($r['ok']);
+    }
+    echo json_encode(['ok' => true, 'owner' => true, 'forwarded' => 0, 'replied' => $replied]);
+    exit;
+}
+
 $forwarded = 0;
 foreach ($OWNERS as $owner) {
     tg_api('sendMessage', [
