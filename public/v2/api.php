@@ -74,20 +74,31 @@ function isPanelBoss(): bool
     $row = one("SELECT level FROM users WHERE username = '" . esc($u) . "' LIMIT 1");
     return $row && (int) ($row['level'] ?? 3) <= 2;
 }
+function v2TokensTable(): void
+{
+    static $done = false;
+    if ($done) { return; }
+    $done = true;
+    q("CREATE TABLE IF NOT EXISTS v2_tokens (
+         token TEXT PRIMARY KEY,
+         username VARCHAR(50) NOT NULL,
+         created_at TIMESTAMP DEFAULT NOW()
+       )");
+}
 function tokenUser(): ?string
 {
     $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-    if (preg_match('/Bearer\s+v2-([A-Za-z0-9]+)/', $auth, $m)) {
-        $decoded = base64_decode($m[1], true);
-        if ($decoded !== false && preg_match('/^[A-Za-z0-9_-]{1,30}$/', $decoded)) {
-            return $decoded;
-        }
-    }
-    return null;
+    if (! preg_match('/Bearer\s+([A-Za-z0-9_-]{16,128})/', $auth, $m)) { return null; }
+    v2TokensTable();
+    $row = one("SELECT username FROM v2_tokens WHERE token = '" . esc($m[1]) . "' LIMIT 1");
+    return $row ? (string) $row['username'] : null;
 }
 function tok(string $username): string
 {
-    return 'v2-' . rtrim(strtr(base64_encode($username), '+/', '-_'), '=');
+    v2TokensTable();
+    $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    q("INSERT INTO v2_tokens (token, username) VALUES ('" . esc($token) . "', '" . esc($username) . "')");
+    return $token;
 }
 if (! $conn) { j(['error' => 'DB unavailable'], 500); }
 
@@ -153,7 +164,19 @@ if ($path === 'auth/register' && $method === 'POST') {
     j(['ok' => true, 'token' => tok($username)]);
 }
 
-if ($path === 'auth/logout') { j(['ok' => true]); }
+if ($path === 'auth/logout') {
+    $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    if (preg_match('/Bearer\s+([A-Za-z0-9_-]{16,128})/', $auth, $m)) {
+        v2TokensTable();
+        q("DELETE FROM v2_tokens WHERE token = '" . esc($m[1]) . "'");
+    }
+    j(['ok' => true]);
+}
+
+// Every mutating endpoint requires a real DB-backed login token.
+if ($method !== 'GET' && ! in_array($path, ['auth/login', 'auth/register', 'auth/password', 'auth/logout'], true)) {
+    if (! tokenUser()) { j(['error' => 'Login required'], 401); }
+}
 
 if ($path === 'auth/password' && $method === 'POST') {
     $current = (string) ($body['current'] ?? '');
