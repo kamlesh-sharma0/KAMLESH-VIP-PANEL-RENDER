@@ -283,7 +283,11 @@ async function logout() {
   try {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(LOGIN_AT_KEY);
+    localStorage.removeItem(STORE);
   } catch (e) { /* private mode */ }
+  state = seedState();
+  const kl = $("#keysList");
+  if (kl) kl.innerHTML = "";
   showAuth();
   toast("Logged out");
 }

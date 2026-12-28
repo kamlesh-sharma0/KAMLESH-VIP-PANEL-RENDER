@@ -1283,7 +1283,7 @@ body.dark-ui .saldo-mini, body.dark-ui .auth-card {
 
 /* ------------------------------ centered auth card (mobile-safe) ------------------------------ */
 html, body { max-width: 100%; overflow-x: hidden; }
-.auth-screen {
+.auth-screen:not(.hidden) {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -1303,3 +1303,4 @@ html, body { max-width: 100%; overflow-x: hidden; }
   max-width: 100% !important;
   box-sizing: border-box !important;
 }
+.hidden, #authScreen.hidden, #shell.hidden, #bootScreen.hidden { display: none !important; }

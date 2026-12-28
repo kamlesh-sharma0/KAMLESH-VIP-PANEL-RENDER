@@ -227,9 +227,11 @@ if ($path === 'bootstrap') {
         j(['ok' => true]);
     }
 
-    $uname = tokenUser() ?: 'srcwala1';
+    // Full state includes every key — never expose it without a valid login.
+    $uname = tokenUser();
+    if (! $uname) { j(['error' => 'Login required'], 401); }
     $user = one("SELECT * FROM users WHERE username = '" . esc($uname) . "' LIMIT 1");
-    if (! $user) { $user = one("SELECT * FROM users WHERE username = 'srcwala1' LIMIT 1"); }
+    if (! $user) { j(['error' => 'Login required'], 401); }
     $level = (int) ($user['level'] ?? 3);
     $role = $level === 1 ? 'owner' : ($level === 2 ? 'admin' : 'reseller');
     $isOwner = ($role === 'owner');
