@@ -198,6 +198,17 @@ if ($path === 'bootstrap') {
         $json = json_encode($st, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         q("DELETE FROM v2_settings WHERE setting_key = 'ui_state'");
         q("INSERT INTO v2_settings (setting_key, setting_value) VALUES ('ui_state', '" . esc($json) . "')");
+        // Keep bot/broadcast announcement in sync with the V2 UI announcement.
+        if (isset($st['announcement']) && is_array($st['announcement'])) {
+            $ann = json_encode([
+                'text'   => (string) ($st['announcement']['text'] ?? ''),
+                'style'  => (string) ($st['announcement']['style'] ?? 'Info'),
+                'active' => ! empty($st['announcement']['active']),
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            q("CREATE TABLE IF NOT EXISTS kvl_settings (skey TEXT PRIMARY KEY, svalue TEXT)");
+            q("INSERT INTO kvl_settings (skey, svalue) VALUES ('announcement', '" . esc($ann) . "')
+               ON CONFLICT (skey) DO UPDATE SET svalue = EXCLUDED.svalue");
+        }
         j(['ok' => true]);
     }
 
@@ -366,7 +377,7 @@ if ($path === 'bootstrap') {
         'appearance' => ['logo' => 'K', 'accent' => '#0b63e5', 'size' => 'normal', 'font' => 'serif'],
         'brandName' => 'KAMLESH VIP PANEL',
         'brandTagline' => 'V2.0 · LIVE',
-        'announcement' => ['enabled' => true, 'text' => '⚡ New PUBG keys live — instant delivery, 24×7 support.', 'style' => 'info'],
+        'announcement' => ['enabled' => true, 'text' => '', 'style' => 'Info', 'active' => false],
         'plans' => $planList,
         'keys' => $keyList,
         'users' => $userList,
@@ -376,6 +387,20 @@ if ($path === 'bootstrap') {
 
     // Persisted announcement/branding wins over defaults.
     if (isset($savedUi['announcement'])) { $state['announcement'] = $savedUi['announcement']; }
+    // Bot/broadcast announcement (kvl_settings) is the single source of truth.
+    try {
+        $kvlAnn = one("SELECT svalue FROM kvl_settings WHERE skey = 'announcement' LIMIT 1");
+        if ($kvlAnn && ! empty($kvlAnn['svalue'])) {
+            $dec = json_decode((string) $kvlAnn['svalue'], true);
+            if (is_array($dec) && array_key_exists('text', $dec)) {
+                $state['announcement'] = [
+                    'text'   => (string) $dec['text'],
+                    'style'  => (string) ($dec['style'] ?? 'Info'),
+                    'active' => ! empty($dec['active']),
+                ];
+            }
+        }
+    } catch (\Throwable $e) { /* keep ui_state announcement */ }
     foreach (['brandName', 'brandTagline', 'appearance', 'floatText', 'currency'] as $k) {
         if (array_key_exists($k, $savedUi)) { $state[$k] = $savedUi[$k]; }
     }
