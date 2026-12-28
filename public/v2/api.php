@@ -507,7 +507,11 @@ if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'PATCH') {
     $id = (int) $m[1];
     $fields = [];
     if (isset($body['status'])) {
-        $fields[] = 'status = ' . ($body['status'] === 'active' ? 1 : 0);
+        $st = $body['status'];
+        $isActive = ($st === 'active' || $st === 1 || $st === '1' || $st === true || $st === 'Active');
+        // Owner account can never be blocked.
+        if (! $isActive && $id === 4) { j(['error' => 'Owner account cannot be blocked'], 403); }
+        $fields[] = 'status = ' . ($isActive ? 1 : 0);
     }
     if (isset($body['role'])) {
         $lvl = $body['role'] === 'Owner' ? 1 : ($body['role'] === 'Admin' ? 2 : 3);
