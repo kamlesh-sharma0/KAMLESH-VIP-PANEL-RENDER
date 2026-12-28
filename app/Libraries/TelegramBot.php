@@ -939,18 +939,21 @@ class TelegramBot
             return;
         }
 
-        $sent   = 0;
-        $failed = 0;
+        $sent    = 0;
+        $failed  = 0;
+        $cleaned = 0;
+        $reasons = [];
 
         foreach ($rows as $row) {
-            if ((string) ($row->telegram_id ?? '') === (string) $this->ownerId) { continue; }
+            $chatId = (string) ($row->telegram_id ?? '');
+            if ($chatId === '' || $chatId === (string) $this->ownerId) { continue; }
             $result = $this->api->call('sendMessage', $hasPremium ? [
-                'chat_id'                  => $row->telegram_id,
+                'chat_id'                  => $chatId,
                 'text'                     => $html,
                 'parse_mode'               => 'HTML',
                 'disable_web_page_preview' => true,
             ] : [
-                'chat_id'                  => $row->telegram_id,
+                'chat_id'                  => $chatId,
                 'text'                     => $message,
                 'disable_web_page_preview' => true,
             ]);
@@ -959,18 +962,36 @@ class TelegramBot
                 $sent++;
             } else {
                 $failed++;
+                $desc = trim((string) ($result['description'] ?? 'Telegram error'));
+                // Dead / fake / blocked chats never recover — remove them so
+                // the next broadcast does not keep failing on the same IDs.
+                if (stripos($desc, 'chat not found') !== false
+                    || stripos($desc, 'blocked by the user') !== false
+                    || stripos($desc, 'user is deactivated') !== false
+                    || stripos($desc, 'Forbidden') !== false) {
+                    try {
+                        $this->db->table('telegram_links')->where('telegram_id', $chatId)->delete();
+                        $cleaned++;
+                    } catch (\Throwable $e) { /* non-fatal */ }
+                }
+                if (! in_array($desc, $reasons, true)) { $reasons[] = $desc; }
             }
 
             // Telegram allows about 30 messages per second.
             usleep(50000);
         }
 
-        $this->reply(
-            "📢 <b>BROADCAST DONE</b>\n"
+        $summary = "📢 <b>BROADCAST DONE</b>\n"
             . $this->divider . "\n"
             . '✅ Sent: <b>' . number_format($sent) . "</b>\n"
-            . '❌ Failed: <b>' . number_format($failed) . '</b>'
-        );
+            . '❌ Failed: <b>' . number_format($failed) . '</b>';
+        if ($cleaned > 0) {
+            $summary .= "\n🗑️ Dead links removed: <b>" . number_format($cleaned) . '</b>';
+        }
+        if ($reasons !== []) {
+            $summary .= "\n\n" . $this->h(implode("\n", array_slice($reasons, 0, 3)));
+        }
+        $this->reply($summary);
     }
 
     private function route(): void
