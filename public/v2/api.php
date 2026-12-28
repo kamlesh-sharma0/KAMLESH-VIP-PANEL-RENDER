@@ -605,6 +605,7 @@ if (preg_match('~^users/(\d+)/credits$~', $path, $m) && $method === 'POST') {
     j(['ok' => true]);
 }
 if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'PATCH') {
+    if (! isOwnerUser()) { j(['error' => 'Sirf owner user edit/ban kar sakta hai'], 403); }
     $id = (int) $m[1];
     $fields = [];
     if (isset($body['status'])) {

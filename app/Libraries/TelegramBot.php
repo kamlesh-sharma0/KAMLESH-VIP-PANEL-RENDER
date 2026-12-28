@@ -1087,6 +1087,37 @@ class TelegramBot
                 }
                 break;
 
+            case '/unbanall':
+                if (! $this->isOwner()) {
+                    $this->reply('❌ Sirf owner kar sakta hai.');
+                    break;
+                }
+                try {
+                    $affected = $this->db->table('users')->where('status !=', 1)->update(['status' => 1]);
+                    $this->reply('✅ <b>Saare banned users unban kar diye.</b> Count: <b>' . (int) $affected . '</b>');
+                } catch (\Throwable $e) {
+                    $this->reply('❌ Unban fail: ' . $this->h($e->getMessage()));
+                }
+                break;
+
+            case '/unban':
+                if (! $this->isOwner()) {
+                    $this->reply('❌ Sirf owner kar sakta hai.');
+                    break;
+                }
+                $targetUser = trim((string) ($args[0] ?? ''));
+                if ($targetUser === '') {
+                    $this->reply('↩️ Use: <code>/unban username</code> ya <code>/unbanall</code>');
+                    break;
+                }
+                try {
+                    $done = $this->db->table('users')->where('username', $targetUser)->update(['status' => 1]);
+                    $this->reply($done ? '✅ <b>' . $this->h($targetUser) . '</b> unban ho gaya.' : '❌ User nahi mila.');
+                } catch (\Throwable $e) {
+                    $this->reply('❌ Unban fail: ' . $this->h($e->getMessage()));
+                }
+                break;
+
             default:
                 $this->replyWithMenu($this->customText('unknown', '❓ Samajh nahi aaya. Neeche ke buttons use karo.'));
         }
