@@ -219,7 +219,7 @@ function isOwnerRole() { return (state.role || "") === "owner"; }
 function isMainOwner() { return isOwnerRole() && (String(state.username||'').toLowerCase() === 'kamlesh'); }
 function isAdminRole() { return (state.role || "") === "admin"; }
 function canManageUsers() { return isOwnerRole() || isAdminRole(); }
-function canCreateReferral() { return isOwnerRole() || isAdminRole(); }
+function canCreateReferral() { return isMainOwner(); }
 
 function applyRole() {
   const owner = isOwnerRole();
@@ -453,7 +453,8 @@ function keyCard(k) {
       <div class="key-actions">
         <button class="icon-btn" title="Copy key" data-act="copy-key" data-id="${k.id}">${ic("copy")}</button>
         <button class="icon-btn" title="Edit key (devices / time)" data-act="edit-key" data-id="${k.id}">${ic("edit")}</button>
-        <button class="icon-btn danger" title="Delete key" data-act="delete-key" data-id="${k.id}">${ic("trash")}</button>
+        ${(isMainOwner() || (k.status === "unused" && Number(k.devices || 0) === 0))
+          ? `<button class="icon-btn danger" title="Delete key" data-act="delete-key" data-id="${k.id}">${ic("trash")}</button>` : ""}
       </div>
       <div class="key-meta">
         <span class="mi">${ic("device")} ${esc(k.game)}</span>
@@ -1360,9 +1361,12 @@ function handleKeyAction(act, id) {
   if (act === "copy-key") copyKey(id);
   if (act === "edit-key") editKeyModal(id);
   if (act === "delete-key") {
-    if (!isMainOwner()) { toast("Sirf owner key delete kar sakta hai", "err"); return; }
     const k = state.keys.find(x => x.id === id);
     if (!k) return;
+    if (!isMainOwner() && !(k.status === "unused" && Number(k.devices || 0) === 0)) {
+      toast("Sirf apni unused key delete kar sakte ho", "err");
+      return;
+    }
     confirmDialog("Delete key?", `${esc(k.code)} will be permanently deleted.`, "OK", async () => {
       try {
         await api("/keys/delete", { method: "POST", body: { code: k.code } });

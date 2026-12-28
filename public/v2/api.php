@@ -237,9 +237,10 @@ if ($path === 'bootstrap') {
     $isOwner = ($role === 'owner');
     $uname = $user['username'];
 
-    // Owner/admin see every key; reseller sees only their own.
-    // No LIMIT — every user and every key must always appear.
-    if ($isOwner || $role === 'admin') {
+    // Only the real owner (KAMLESH) sees every user's keys; everyone else
+    // (admin/reseller) sees strictly their own keys.
+    $isOwnerOnly = isOwnerUser();
+    if ($isOwnerOnly) {
         $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator, created_at
                       FROM keys_code ORDER BY id_keys DESC");
     } else {
@@ -325,8 +326,11 @@ if ($path === 'bootstrap') {
         ];
     }
 
-    $refs = rows("SELECT id_reff, \"Referral\", set_saldo, level, unlimited, used_count, used_by, acc_expiration FROM referral_code ORDER BY id_reff");
+    // Referral system is owner-only — non-owners get no referral data at all.
     $refList = [];
+    $refs = $isOwnerOnly
+        ? rows("SELECT id_reff, \"Referral\", set_saldo, level, unlimited, used_count, used_by, acc_expiration FROM referral_code ORDER BY id_reff")
+        : [];
     foreach ($refs as $r) {
         $days = 0;
         if (! empty($r['acc_expiration'])) {
@@ -721,12 +725,17 @@ if ($path === 'owner/action' && $method === 'POST') {
 }
 
 if ($path === 'keys/delete' && $method === 'POST') {
-    if (! isOwnerUser()) { j(['error' => 'Sirf owner key delete kar sakta hai'], 403); }
     $code = trim((string) ($body['code'] ?? ''));
     if ($code === '') { j(['error' => 'Key code required'], 400); }
-    $uname = tokenUser() ?: 'srcwala1';
-    $key = one("SELECT id_keys, registrator FROM keys_code WHERE user_key = '" . esc($code) . "' LIMIT 1");
+    $uname = tokenUser();
+    if (! $uname) { j(['error' => 'Login required'], 401); }
+    $key = one("SELECT id_keys, registrator, devices FROM keys_code WHERE user_key = '" . esc($code) . "' LIMIT 1");
     if (! $key) { j(['error' => 'Key not found'], 404); }
+    if (! isOwnerUser()) {
+        // Non-owner: only their OWN unused key, one at a time.
+        if ($key['registrator'] !== $uname) { j(['error' => 'Sirf apni key delete kar sakte ho'], 403); }
+        if (! empty($key['devices'])) { j(['error' => 'Sirf unused (device na laga) key delete kar sakte ho'], 403); }
+    }
     q("DELETE FROM keys_code WHERE id_keys = " . (int) $key['id_keys']);
     j(['ok' => true, 'code' => $code]);
 }
@@ -740,8 +749,7 @@ if ($path === 'keys/edit' && $method === 'POST') {
     $key = one("SELECT id_keys, registrator FROM keys_code WHERE user_key = '" . esc($code) . "' LIMIT 1");
     if (! $key) { j(['error' => 'Key not found'], 404); }
     $u = tokenUser() ?: 'srcwala1';
-    $row = one("SELECT level FROM users WHERE username = '" . esc($u) . "' LIMIT 1");
-    if (! $row || (int) $row['level'] > 2) {
+    if (! isOwnerUser()) {
         if ($key['registrator'] !== $u) { j(['error' => 'Sirf apni hi key edit kar sakte ho'], 403); }
     }
     if ($expiry !== '' && preg_match('/^(\d{1,2}):(\d{2})\s*(AM|PM)\s+(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/i', $expiry, $m)) {
@@ -795,6 +803,7 @@ if ($path === 'keys/generate' && $method === 'POST') {
 
 // ---------------- referral create ----------------
 if ($path === 'referral/create' && $method === 'POST') {
+    if (! isOwnerUser()) { j(['error' => 'Sirf owner referral bana sakta hai'], 403); }
     $saldo = (int) ($body['saldo'] ?? 0);
     $days = (int) ($body['days'] ?? 30);
     $level = (int) ($body['level'] ?? 3);
