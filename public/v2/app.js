@@ -355,7 +355,10 @@ function applyAppearance() {
   root.style.setProperty("--panel-ink", isDark(bg) ? "#e6edf7" : "#102043");
   root.style.setProperty("--panel-card", isDark(bg) ? "#1b2436" : "#ffffff");
   document.body.classList.toggle("dark-ui", isDark(bg));
-  root.style.fontSize = (SIZE_PX[a.size] || SIZE_PX.normal) + "px";
+  // Appearance font size applies to the panel shell only, never to the
+  // centered auth screen (otherwise the signup/login card overflows on phones).
+  const shell = $("#shell");
+  if (shell) shell.style.fontSize = (SIZE_PX[a.size] || SIZE_PX.normal) + "px";
   root.style.setProperty("--font", FONT_STACKS[a.font] || FONT_STACKS.serif);
   $$(".logo, .preview-logo").forEach(el => { el.textContent = cleanLogo(a.logo); });
 }

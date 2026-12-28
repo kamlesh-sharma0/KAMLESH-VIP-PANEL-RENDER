@@ -1280,3 +1280,26 @@ body.dark-ui .saldo-mini, body.dark-ui .auth-card {
 
 .time-preview { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 0.78rem; line-height: 1.7; border: 1px solid #fed7aa; }
 .time-preview b { color: #7c2d12; }
+
+/* ------------------------------ centered auth card (mobile-safe) ------------------------------ */
+html, body { max-width: 100%; overflow-x: hidden; }
+.auth-screen {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  padding: 20px 16px !important;
+  margin: 0 !important;
+}
+.auth-card {
+  width: min(430px, calc(100vw - 32px)) !important;
+  max-width: 100% !important;
+  margin: 0 auto !important;
+  flex: 0 0 auto !important;
+  box-sizing: border-box !important;
+}
+.auth-card .field, .auth-card .input, .auth-card .btn, .auth-card .seg {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
