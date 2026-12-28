@@ -1336,7 +1336,7 @@ function handleAction(action) {
   }
   if (action === "export") exportCsv();
   if (action === "delete-all-keys") {
-    ownerBulk("delete-all-keys", "Saari keys delete karein?", "Saari keys permanently delete ho jayengi. Ye wapas nahi aa sakti.", "OK");
+    ownerBulk("delete-all-keys", "Saari keys delete karein?", "Saari keys permanently delete ho jayengi. Ye wapas nahi aa sakti.", "OK", { confirm: "DELETE ALL" });
   }
   if (action === "reset-demo") {
     refreshFromServer()

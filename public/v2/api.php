@@ -607,7 +607,8 @@ if ($path === 'owner/action' && $method === 'POST') {
         $r = q("DELETE FROM keys_code WHERE expired_date IS NOT NULL AND expired_date < NOW()" . $scope);
         $done = $r ? mysqli_affected_rows($conn) : 0;
     } elseif ($act === 'purge-unused') {
-        $r = q("DELETE FROM keys_code WHERE (devices IS NULL OR devices = '') AND (expired_date IS NULL OR expired_date >= NOW())" . $scope);
+        // NEVER delete active/fresh unused keys — only expired unused ones.
+        $r = q("DELETE FROM keys_code WHERE (devices IS NULL OR devices = '') AND expired_date IS NOT NULL AND expired_date < NOW()" . $scope);
         $done = $r ? mysqli_affected_rows($conn) : 0;
     } elseif ($act === 'reset-devices') {
         if (! $isBoss) { j(['error' => 'Sirf owner/admin'], 403); }
@@ -620,11 +621,22 @@ if ($path === 'owner/action' && $method === 'POST') {
         $done = $r ? mysqli_affected_rows($conn) : 0;
     } elseif ($act === 'delete-all-keys') {
         if (! $isBoss) { j(['error' => 'Sirf owner/admin'], 403); }
+        if (($body['confirm'] ?? '') !== 'DELETE ALL') { j(['error' => 'Confirmation required'], 400); }
         $r = q("DELETE FROM keys_code WHERE 1=1" . $scope);
         $done = $r ? mysqli_affected_rows($conn) : 0;
     } else {
         j(['error' => 'Unknown action'], 400);
     }
+    try {
+        q("CREATE TABLE IF NOT EXISTS v2_actions (
+             id SERIAL PRIMARY KEY,
+             username VARCHAR(50) NOT NULL DEFAULT '',
+             action VARCHAR(40) NOT NULL DEFAULT '',
+             affected INTEGER NOT NULL DEFAULT 0,
+             created_at TIMESTAMP DEFAULT NOW()
+           )");
+        q("INSERT INTO v2_actions (username, action, affected) VALUES ('" . esc($u) . "', '" . esc($act) . "', " . (int) $done . ")");
+    } catch (\Throwable $e) { /* audit is best-effort */ }
     j(['ok' => true, 'action' => $act, 'affected' => $done, 'scope' => $isBoss ? 'all' : 'own']);
 }
 

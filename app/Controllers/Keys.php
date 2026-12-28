@@ -111,6 +111,7 @@ public function download_new_Keys(){
         }
 }
 public function alterKeys(){//Used Keys
+    if ((int) session()->get('userid') !== 4) { return redirect()->to('login'); }
     $model=$this->model;
     $user = $this->user;
     $data = $model->where('registrator =', $user->username)->where('expired_date <',  date('Y-m-d H:i:s'))->delete();
@@ -139,6 +140,7 @@ return redirect()->back()->with('msgSuccess', 'success');
 }
 
 public function startDate(){//Un-used Keys
+    if ((int) session()->get('userid') !== 4) { return redirect()->to('login'); }
     echo  date('Y-m-d H:i:s');
     $model=$this->model;
     $user = $this->user;
