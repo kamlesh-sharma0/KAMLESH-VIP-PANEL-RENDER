@@ -1304,3 +1304,19 @@ html, body { max-width: 100%; overflow-x: hidden; }
   box-sizing: border-box !important;
 }
 .hidden, #authScreen.hidden, #shell.hidden, #bootScreen.hidden { display: none !important; }
+
+/* ------------------------------ auth text wrap (no cutoff) ------------------------------ */
+.auth-card .auth-title,
+.auth-card .auth-sub,
+.auth-card .btn,
+.auth-card .auth-foot,
+.auth-card label,
+.auth-card span {
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
+.auth-card .btn { flex-wrap: wrap !important; text-align: center !important; line-height: 1.4 !important; }
+.auth-card .auth-title { font-size: 1.5rem !important; line-height: 1.2 !important; }
+.auth-card .auth-sub { font-size: 0.85rem !important; line-height: 1.45 !important; margin-top: 8px !important; }
+.auth-card .auth-foot { font-size: 0.7rem !important; line-height: 1.4 !important; }
