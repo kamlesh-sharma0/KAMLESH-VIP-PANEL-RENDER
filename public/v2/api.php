@@ -131,6 +131,8 @@ if ($path === 'auth/login' && $method === 'POST') {
 }
 
 if ($path === 'auth/register' && $method === 'POST') {
+    // Public registration closed — only the owner can create accounts.
+    if (! isOwnerUser()) { j(['error' => 'Registration band hai — owner se account banwao'], 403); }
     $username = trim((string) ($body['username'] ?? ''));
     $email    = trim((string) ($body['email'] ?? ''));
     $password = (string) ($body['password'] ?? '');
@@ -203,6 +205,13 @@ if ($path === 'bootstrap') {
              updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
            )");
         $st = $body['state'] ?? [];
+        // Never allow a Lifetime-only plan list (breaks all timed key generation).
+        $plansIn = is_array($st['plans'] ?? null) ? $st['plans'] : [];
+        $hasTimed = false;
+        foreach ($plansIn as $pp) {
+            if (is_array($pp) && (int) ($pp['hours'] ?? $pp['duration'] ?? 0) > 0) { $hasTimed = true; break; }
+        }
+        if (! $hasTimed) { j(['error' => 'Kam az kam ek timed (non-lifetime) plan rakho'], 400); }
         $json = json_encode($st, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         q("DELETE FROM v2_settings WHERE setting_key = 'ui_state'");
         q("INSERT INTO v2_settings (setting_key, setting_value) VALUES ('ui_state', '" . esc($json) . "')");
@@ -447,6 +456,28 @@ if ($path === 'bootstrap') {
             ];
         }
         if ($normPlans) { $state['plans'] = $normPlans; }
+    }
+    // Safety: if saved plans contain only Lifetime (hours=0), rebuild timed plans
+    // from kvl_plans so the duration dropdown never collapses to Lifetime only.
+    $hasTimedPlan = false;
+    foreach ($state['plans'] as $pp) {
+        if ((int) ($pp['hours'] ?? $pp['duration'] ?? 0) > 0) { $hasTimedPlan = true; break; }
+    }
+    if (! $hasTimedPlan) {
+        try {
+            $fallback = [];
+            foreach (rows("SELECT * FROM kvl_plans ORDER BY sort_order ASC, id ASC") as $p) {
+                $hrs = (int) $p['hours'];
+                $per = (int) $p['per'];
+                $lbl = (string) ($p['label'] ?: ($hrs . ' Hours'));
+                $fallback[] = [
+                    'id' => (string) $p['id'], 'title' => $lbl, 'label' => $lbl,
+                    'duration' => $hrs, 'hours' => $hrs, 'price' => $per,
+                    'per' => $per, 'total' => $per, 'tag' => (string) ($p['tag'] ?? ''),
+                ];
+            }
+            if ($fallback) { $state['plans'] = $fallback; }
+        } catch (\Throwable $e) { /* keep defaults */ }
     }
 
     j([

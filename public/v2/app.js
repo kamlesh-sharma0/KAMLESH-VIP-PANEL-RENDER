@@ -1497,6 +1497,8 @@ document.addEventListener("click", (e) => {
     else if (act === "del-plan") {
       if (state.plans.length <= 1) { toast("At least one plan is required", "err"); return; }
       const p = state.plans.find(x => String(x.id) === String(id));
+      const timedLeft = state.plans.filter(x => String(x.id) !== String(id) && Number(x.hours || x.duration || 0) > 0);
+      if (!timedLeft.length) { toast("Kam az kam ek timed (non-lifetime) plan rakho", "err"); return; }
       confirmDialog("Remove plan?", `${p ? esc(p.label) : "Plan"} will be removed from pricing.`, "Remove", () => {
         state.plans = state.plans.filter(x => String(x.id) !== String(id));
         saveNow(); renderAll(); toast("Plan removed");
