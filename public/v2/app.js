@@ -555,10 +555,7 @@ const USER_PAGE_SIZE = 10;
 function renderUsers() {
   const owner = isOwnerRole();
   const q = userSearch.trim().toLowerCase();
-  const list = state.users.filter(u => !q || u.name.toLowerCase().includes(q) || u.role.toLowerCase().includes(q)
-    || String(u.username || "").toLowerCase().includes(q)
-    || String(u.telegramChatId || "").includes(q)
-    || String(u.tgUsername || "").toLowerCase().includes(q));
+  const list = state.users.filter(u => !q || u.name.toLowerCase().includes(q) || u.role.toLowerCase().includes(q));
   const pages = Math.max(1, Math.ceil(list.length / USER_PAGE_SIZE));
   if (userPage > pages) userPage = pages;
   const start = (userPage - 1) * USER_PAGE_SIZE;
@@ -570,11 +567,6 @@ function renderUsers() {
       <div class="row-main">
         <div class="nm">${esc(u.name)} ${u.role === "Owner" ? `<span class="pill pill-violet">${ic("crown", "i")} Owner</span>` : rolePill(u.role)}</div>
         <div class="sub">${u.keys} keys · balance ${u.saldo === "Unlimited" ? "∞ Unlimited" : money(u.saldo)} · <span style="color:${u.status === "Banned" ? "var(--red)" : "var(--green)"};font-weight:700">${u.status}</span></div>
-        <div class="sub" style="font-size:11px;opacity:.85">
-          🆔 Chat ID: ${u.telegramChatId ? `<code>${esc(String(u.telegramChatId))}</code>` : "❌ nahi hai"}
-          ${u.tgUsername ? ` · 🧑‍💻 @${esc(u.tgUsername)}` : ""}
-          · 📅 Expiry: ${esc(u.expiration_date || "—")}
-        </div>
       </div>
       <div class="row-side">
         ${owner ? `<button class="icon-btn" data-act="edit-user" data-id="${u.id}" title="Edit user">${ic("edit")}</button>` : ""}
