@@ -593,15 +593,41 @@ if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'PATCH') {
         $fields[] = "password = '" . esc($ph) . "'";
     }
     if ($fields) { q("UPDATE users SET " . implode(', ', $fields) . " WHERE id_users = $id"); }
-    $u = one("SELECT id_users, username, fullname, email, level, saldo, status FROM users WHERE id_users = $id");
+    // Telegram Chat ID & @username editable from the Edit User modal.
+    $tgChat   = array_key_exists('telegramChatId', $body) ? trim((string) $body['telegramChatId']) : null;
+    $tgHandle = array_key_exists('tgUsername', $body) ? ltrim(trim((string) $body['tgUsername']), '@') : null;
+    $unameRow = one("SELECT username FROM users WHERE id_users = $id LIMIT 1");
+    $pname    = $unameRow ? (string) $unameRow['username'] : '';
+    if ($tgChat !== null) {
+        if ($id === 4) {
+            if ($tgChat !== '8607810430') { j(['error' => 'Owner Chat ID is fixed (8607810430)'], 403); }
+        } elseif ($tgChat !== '') {
+            if (! preg_match('/^\d{5,20}$/', $tgChat)) { j(['error' => 'Valid Chat ID required'], 400); }
+            q("DELETE FROM telegram_links WHERE id_users = $id");
+            q("INSERT INTO telegram_links (telegram_id, id_users, username, tg_username, linked_at)
+               VALUES ('" . esc($tgChat) . "', $id, '" . esc($pname) . "', '" . esc($tgHandle ?? '') . "', NOW())
+               ON CONFLICT (telegram_id) DO UPDATE SET id_users = $id, username = '" . esc($pname) . "', linked_at = NOW()");
+        } else {
+            q("DELETE FROM telegram_links WHERE id_users = $id");
+        }
+    }
+    if ($tgHandle !== null && $tgChat === null) {
+        q("UPDATE telegram_links SET tg_username = '" . esc($tgHandle) . "' WHERE id_users = $id");
+    }
+    $u  = one("SELECT id_users, username, fullname, email, level, saldo, status FROM users WHERE id_users = $id");
+    $tl = one("SELECT telegram_id, tg_username FROM telegram_links WHERE id_users = $id LIMIT 1");
     j([
         'ok' => true,
         'user' => [
             'id' => (int) $u['id_users'],
+            'username' => $u['username'],
             'name' => $u['fullname'] ?: $u['username'],
+            'email' => $u['email'],
             'role' => (int) $u['level'] === 1 ? 'Owner' : ((int) $u['level'] === 2 ? 'Admin' : 'Reseller'),
             'status' => (int) $u['status'] === 1 ? 'Active' : 'Banned',
             'saldo' => (int) $u['saldo'] >= 2000000000 ? 'Unlimited' : number_format((int) $u['saldo']),
+            'telegramChatId' => $tl ? (string) $tl['telegram_id'] : '',
+            'tgUsername' => $tl ? (string) ($tl['tg_username'] ?? '') : '',
         ],
     ]);
 }

@@ -1099,6 +1099,8 @@ function editUserModal(userId) {
         <label class="field"><span>Uplink</span><input class="input" id="euUplink" value="${esc(u.uplink || "")}"></label>
         <label class="field"><span>Expiration</span><input class="input" id="euExpiration" value="${esc(u.expiration_date || "")}"></label>
         <label class="field"><span>Email</span><input class="input" id="euEmail" value="${esc(u.email || "")}"></label>
+        <label class="field"><span>Telegram Chat ID</span><input class="input" id="euChatId" value="${esc(u.telegramChatId || "")}" placeholder="Telegram Chat ID"></label>
+        <label class="field"><span>Telegram Username</span><input class="input" id="euTgUsername" value="${esc(u.tgUsername || "")}" placeholder="@username"></label>
       </div>
     </div>
     <div class="modal-foot">
@@ -1120,6 +1122,8 @@ function editUserModal(userId) {
         uplink: $("#euUplink").value.trim(),
         expiration_date: $("#euExpiration").value.trim(),
         email: $("#euEmail").value.trim(),
+        telegramChatId: $("#euChatId").value.trim(),
+        tgUsername: $("#euTgUsername").value.trim(),
       };
       const data = await api(`/users/${userId}`, { method: "PATCH", body });
       Object.assign(u, data.user);
