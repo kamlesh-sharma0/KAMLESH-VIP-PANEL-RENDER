@@ -131,8 +131,6 @@ if ($path === 'auth/login' && $method === 'POST') {
 }
 
 if ($path === 'auth/register' && $method === 'POST') {
-    // Public registration closed — only the owner can create accounts.
-    if (! isOwnerUser()) { j(['error' => 'Registration band hai — owner se account banwao'], 403); }
     $username = trim((string) ($body['username'] ?? ''));
     $email    = trim((string) ($body['email'] ?? ''));
     $password = (string) ($body['password'] ?? '');
