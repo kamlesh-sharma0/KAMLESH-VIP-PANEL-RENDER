@@ -615,7 +615,7 @@ function kvl_bot_handle_owner_command(string $token, string $chatId, string $tex
         if ($mode === 'broadcast') {
             if (! $isMainOwner) { kvl_bot_state_set($chatId,null); kvl_bot_send($token,$chatId,"❌ BROADCAST SIRF MAIN OWNER KAR SAKTA HAI."); return true; }
             $msg=trim($text); $chats=kvl_bot_get_json_setting('bot_chats',[]); $sent=0;
-            foreach($chats as $cid=>$info){ if((string)$cid===(string)$chatId) continue; kvl_bot_send($token,$cid,"📢 <b>BROADCAST</b>\n━━━━━━━━━━━━━━━━━━━━\n\n".kvl_bot_h($msg)); $sent++; }
+            foreach($chats as $cid=>$info){ if((string)$cid===(string)$chatId) continue; kvl_bot_send($token,$cid,kvl_bot_h($msg)); $sent++; }
             try { 
                 $pdo=kvl_db(); $ann=json_encode(['text'=>$msg,'style'=>'Info','active'=>true], JSON_UNESCAPED_UNICODE); 
                 $sql = (function_exists('kvl_driver') && kvl_driver()==='mysql')

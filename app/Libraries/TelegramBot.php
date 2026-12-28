@@ -908,25 +908,12 @@ class TelegramBot
             return;
         }
 
-        // Append the standard footer to every broadcast: connect link,
-        // referral code and the setup-video link (once available).
-        $botUser = TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot');
-        $connect  = 'https://kamlesh-free-panel.onrender.com/connect';
-        $setup    = 'https://t.me/' . $botUser . '?start=setup';
-        $footerPlain = "\n\n🔗 Connect Link\n" . $connect
-            . "\n\n🎁 Referral Code\n@KAMLESHMODZZ"
-            . "\n\n🎬 Setup Video\n" . $setup;
-        $footerHtml = "\n\n🔗 <b>Connect Link</b>\n<a href=\"" . $this->h($connect) . "\">" . $this->h($connect) . "</a>"
-            . "\n\n🎁 <b>Referral Code</b>\n<code>@KAMLESHMODZZ</code>"
-            . "\n\n🎬 <b>Setup Video</b>\n<a href=\"" . $this->h($setup) . "\">Watch / Download</a>";
+        // Broadcast exactly what the owner sent — no auto-appended links/footer.
         // Keep Telegram Premium emoji from the owner's message: convert the
         // entities once, then send HTML only when a custom emoji is present.
         // Without one, plain text is kept so '<' and '&' never break anything.
         $html       = $entities !== [] ? $this->entitiesToHtml($this->rawText, $entities) : '';
         $hasPremium = strpos($html, '<tg-emoji') !== false;
-
-        $message .= $footerPlain;
-        if ($html !== '') { $html .= $footerHtml; }
 
         $rows = $this->db->table('telegram_links')
             ->select('telegram_id')

@@ -275,9 +275,20 @@ if ($path === 'bootstrap') {
 
     $users = rows("SELECT id_users, username, fullname, email, uplink, level, saldo, status, expiration_date FROM users ORDER BY id_users");
     $userList = [];
+    // Telegram link details for every user (Chat ID, @username, linked time).
+    $tgByUser = [];
+    try {
+        foreach (rows("SELECT telegram_id, id_users, username, tg_username, linked_at FROM telegram_links") as $tl) {
+            if (! empty($tl['id_users'])) {
+                $tgByUser[(int) $tl['id_users']] = $tl;
+            }
+        }
+    } catch (\Throwable $e) { $tgByUser = []; }
+
     foreach ($users as $u) {
         $saldo = (int) $u['saldo'];
         $kc = one("SELECT COUNT(*) AS n FROM keys_code WHERE registrator = '" . esc($u['username']) . "'");
+        $tl = $tgByUser[(int) $u['id_users']] ?? null;
         $userList[] = [
             'id' => (int) $u['id_users'],
             'username' => $u['username'],
@@ -286,6 +297,9 @@ if ($path === 'bootstrap') {
             'email' => $u['email'],
             'uplink' => $u['uplink'] ?? '',
             'expiration_date' => $u['expiration_date'] ?? '',
+            'telegramChatId' => $tl ? (string) $tl['telegram_id'] : '',
+            'tgUsername' => $tl ? (string) ($tl['tg_username'] ?? '') : '',
+            'linkedAt' => $tl ? (string) ($tl['linked_at'] ?? '') : '',
             'role' => (int) $u['level'] === 1 ? 'Owner' : ((int) $u['level'] === 2 ? 'Admin' : 'Reseller'),
             'level' => (int) $u['level'],
             'keys' => $kc ? (int) $kc['n'] : 0,
