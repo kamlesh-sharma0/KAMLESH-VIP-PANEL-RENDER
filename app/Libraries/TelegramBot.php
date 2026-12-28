@@ -173,6 +173,14 @@ class TelegramBot
                 return;
             }
 
+            // Owner replied to a forwarded user message: DM that one user only.
+            $singleTarget = $this->isOwner() ? $this->isOwnerSingleReplyChatId() : '';
+            if ($singleTarget !== '') {
+                $this->privateReplyToUser($singleTarget, $this->text, $this->entities);
+
+                return;
+            }
+
             // Owner replied to an "Edit text" prompt: save the new text.
             if ($this->isOwner() && $this->editPromptSlot() !== null) {
                 $this->saveEditText();
@@ -403,8 +411,12 @@ class TelegramBot
 
         $lines[] = $this->divider;
         $lines[] = '💬 <b>Message:</b> ' . $this->h($body);
+        $lines[] = '';
+        $lines[] = '↩️ <b>Is message ka reply karke isi user ko private reply bhejo.</b>';
 
-        $this->api->sendMessage($ownerId, implode("\n", $lines));
+        $this->api->sendMessage($ownerId, implode("\n", $lines), [
+            'reply_markup' => ['force_reply' => true, 'input_field_placeholder' => 'Reply to this user'],
+        ]);
     }
 
     /**
@@ -806,6 +818,51 @@ class TelegramBot
     }
 
     /**
+     * Owner replied to the "NEW BOT MESSAGE" forward: return that sender's Chat ID
+     * so the owner can DM one specific user instead of broadcasting to everyone.
+     */
+    private function isOwnerSingleReplyChatId(): string
+    {
+        if (! is_array($this->replyTo)) {
+            return '';
+        }
+        $fromBot = ! empty($this->replyTo['from']['is_bot']);
+        $prompt  = (string) ($this->replyTo['text'] ?? '');
+        if (! $fromBot || stripos($prompt, 'NEW BOT MESSAGE') === false) {
+            return '';
+        }
+        if (preg_match('/Chat ID:<\/b>\s*<code>(\d{5,20})<\/code>/i', $prompt, $m)) {
+            return $m[1];
+        }
+        if (preg_match('/\b(\d{5,20})\b/', $prompt, $m)) {
+            return $m[1];
+        }
+        return '';
+    }
+
+    /** Send a private reply from the owner to exactly one Telegram Chat ID. */
+    private function privateReplyToUser(string $targetChatId, string $message, array $entities = []): void
+    {
+        $message = trim($message);
+        if ($message === '' || ! preg_match('/^\d{5,20}$/', $targetChatId)) {
+            $this->reply('❌ Reply likho ya valid Chat ID do.');
+            return;
+        }
+        $html = $entities !== [] ? $this->entitiesToHtml($this->rawText, $entities) : '';
+        $res = $html !== ''
+            ? $this->api->call('sendMessage', [
+                'chat_id' => $targetChatId, 'text' => $html,
+                'parse_mode' => 'HTML', 'disable_web_page_preview' => true,
+            ])
+            : $this->api->sendMessage($targetChatId, $message);
+        if (! empty($res['ok'])) {
+            $this->reply('✅ Private reply bhej diya: <code>' . $this->h($targetChatId) . '</code>');
+        } else {
+            $this->reply('❌ Reply fail: ' . $this->h((string) ($res['description'] ?? 'Telegram error')));
+        }
+    }
+
+    /**
      * Ask the user to reply with the key to delete (force_reply keeps the
      * input focused and the reply linked to this prompt).
      */
@@ -862,6 +919,12 @@ class TelegramBot
         $footerHtml = "\n\n🔗 <b>Connect Link</b>\n<a href=\"" . $this->h($connect) . "\">" . $this->h($connect) . "</a>"
             . "\n\n🎁 <b>Referral Code</b>\n<code>@KAMLESHMODZZ</code>"
             . "\n\n🎬 <b>Setup Video</b>\n<a href=\"" . $this->h($setup) . "\">Watch / Download</a>";
+        // Keep Telegram Premium emoji from the owner's message: convert the
+        // entities once, then send HTML only when a custom emoji is present.
+        // Without one, plain text is kept so '<' and '&' never break anything.
+        $html       = $entities !== [] ? $this->entitiesToHtml($this->rawText, $entities) : '';
+        $hasPremium = strpos($html, '<tg-emoji') !== false;
+
         $message .= $footerPlain;
         if ($html !== '') { $html .= $footerHtml; }
 
@@ -879,13 +942,8 @@ class TelegramBot
         $sent   = 0;
         $failed = 0;
 
-        // Keep Telegram Premium emoji from the owner's message: convert the
-        // entities once, then send HTML only when a custom emoji is present.
-        // Without one, plain text is kept so '<' and '&' never break anything.
-        $html       = $entities !== [] ? $this->entitiesToHtml($this->rawText, $entities) : '';
-        $hasPremium = strpos($html, '<tg-emoji') !== false;
-
         foreach ($rows as $row) {
+            if ((string) ($row->telegram_id ?? '') === (string) $this->ownerId) { continue; }
             $result = $this->api->call('sendMessage', $hasPremium ? [
                 'chat_id'                  => $row->telegram_id,
                 'text'                     => $html,
@@ -1006,6 +1064,19 @@ class TelegramBot
 
             case '/broadcast':
                 $this->broadcast(implode(' ', $args));
+                break;
+
+            case '/reply':
+                if (! $this->isOwner()) {
+                    $this->reply('❌ Sirf owner reply kar sakta hai.');
+                    break;
+                }
+                $cmdText = trim((string) ($this->rawText ?? ''));
+                if (preg_match('/^\/reply\s+(\d{5,20})\s+(.+)$/isu', $cmdText, $rm)) {
+                    $this->privateReplyToUser($rm[1], trim($rm[2]), $this->entities);
+                } else {
+                    $this->reply('↩️ Use: <code>/reply CHAT_ID message</code>');
+                }
                 break;
 
             default:
