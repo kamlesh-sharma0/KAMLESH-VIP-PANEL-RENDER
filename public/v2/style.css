@@ -1320,3 +1320,22 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .auth-card .auth-title { font-size: 1.5rem !important; line-height: 1.2 !important; }
 .auth-card .auth-sub { font-size: 0.85rem !important; line-height: 1.45 !important; margin-top: 8px !important; }
 .auth-card .auth-foot { font-size: 0.7rem !important; line-height: 1.4 !important; }
+
+/* ------------------------------ compact mobile users list ------------------------------ */
+@media (max-width: 700px) {
+  #shell { font-size: 16px !important; }
+  .row-item { gap: 8px !important; padding: 10px 2px !important; }
+  .row-main .nm { font-size: 0.85rem !important; flex-wrap: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  .row-main .sub {
+    display: block !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    font-size: 0.7rem !important;
+    line-height: 1.35 !important;
+  }
+  .row-side { gap: 5px !important; }
+  .row-side .btn.btn-soft { font-size: 0.72rem !important; padding: 6px 9px !important; }
+  .row-side .btn.btn-soft .i { width: 13px !important; height: 13px !important; }
+  .row-side .icon-btn { width: 28px !important; height: 28px !important; }
+}
