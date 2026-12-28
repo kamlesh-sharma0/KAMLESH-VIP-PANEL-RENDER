@@ -1973,9 +1973,8 @@ class TelegramBot
             return;
         }
 
-        $level = (int) $user->level;
-        if ($level === 3 && $key->registrator !== $user->username) {
-            $this->reply('❌ You can only delete your own keys.');
+        if (! $this->isOwner()) {
+            $this->reply('❌ Sirf owner key delete kar sakta hai.');
 
             return;
         }

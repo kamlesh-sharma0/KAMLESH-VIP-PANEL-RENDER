@@ -74,6 +74,14 @@ function isPanelBoss(): bool
     $row = one("SELECT level FROM users WHERE username = '" . esc($u) . "' LIMIT 1");
     return $row && (int) ($row['level'] ?? 3) <= 2;
 }
+/** Only the real owner (KAMLESH) may delete keys or run bulk purge actions. */
+function isOwnerUser(): bool
+{
+    $u = tokenUser();
+    if (! $u) { return false; }
+    $row = one("SELECT id_users, level FROM users WHERE username = '" . esc($u) . "' LIMIT 1");
+    return $row && (int) $row['id_users'] === 4 && (int) $row['level'] === 1;
+}
 function v2TokensTable(): void
 {
     static $done = false;
@@ -637,9 +645,9 @@ if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'PATCH') {
 if ($path === 'owner/action' && $method === 'POST') {
     $act = (string) ($body['action'] ?? '');
     $u = tokenUser() ?: 'srcwala1';
-    $row = one("SELECT level FROM users WHERE username = '" . esc($u) . "' LIMIT 1");
-    $isBoss = $row && (int) $row['level'] <= 2; // 1 owner, 2 admin
-    $scope = $isBoss ? '' : " AND registrator = '" . esc($u) . "'";
+    if (! isOwnerUser()) { j(['error' => 'Sirf owner bulk key actions kar sakta hai'], 403); }
+    $isBoss = true;
+    $scope = '';
     $done = 0;
 
     // These two are allowed for every user (scoped to their own keys).
@@ -681,6 +689,7 @@ if ($path === 'owner/action' && $method === 'POST') {
 }
 
 if ($path === 'keys/delete' && $method === 'POST') {
+    if (! isOwnerUser()) { j(['error' => 'Sirf owner key delete kar sakta hai'], 403); }
     $code = trim((string) ($body['code'] ?? ''));
     if ($code === '') { j(['error' => 'Key code required'], 400); }
     $uname = tokenUser() ?: 'srcwala1';

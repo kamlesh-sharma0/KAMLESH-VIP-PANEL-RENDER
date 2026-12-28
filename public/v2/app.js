@@ -1353,6 +1353,7 @@ function handleKeyAction(act, id) {
   if (act === "copy-key") copyKey(id);
   if (act === "edit-key") editKeyModal(id);
   if (act === "delete-key") {
+    if (!isMainOwner()) { toast("Sirf owner key delete kar sakta hai", "err"); return; }
     const k = state.keys.find(x => x.id === id);
     if (!k) return;
     confirmDialog("Delete key?", `${esc(k.code)} will be permanently deleted.`, "OK", async () => {
