@@ -39,12 +39,54 @@ function tg_api(string $method, array $payload): array
     return is_array($data) ? $data : ['ok' => false];
 }
 
-$chatId = (string) $m['chat']['id'];
-$from   = $m['from'] ?? [];
-$name   = trim(((string) ($from['first_name'] ?? '')) . ' ' . ((string) ($from['last_name'] ?? ''))) ?: 'Unknown';
-$uname  = ! empty($from['username']) ? '@' . $from['username'] : '❌ nahi hai';
-$text   = (string) ($m['text'] ?? $m['caption'] ?? '[media]');
+$chatId  = (string) $m['chat']['id'];
+$from    = $m['from'] ?? [];
+$fromId  = (string) ($from['id'] ?? '');
+$isOwner = in_array($fromId, $OWNERS, true);
+$name    = trim(((string) ($from['first_name'] ?? '')) . ' ' . ((string) ($from['last_name'] ?? ''))) ?: 'Unknown';
+$uname   = ! empty($from['username']) ? '@' . $from['username'] : '❌ nahi hai';
+$text    = (string) ($m['text'] ?? $m['caption'] ?? '[media]');
 $isStart = (bool) preg_match('/^\/start\b/i', trim($text));
+
+// Owner replies to a forwarded "NEW MESSAGE" prompt -> DM that one user only.
+$replyTo = is_array($m['reply_to_message'] ?? null) ? $m['reply_to_message'] : null;
+if ($isOwner && is_array($replyTo) && ! empty($replyTo['from']['is_bot'])) {
+    $prompt = (string) ($replyTo['text'] ?? '');
+    if (stripos($prompt, 'NEW MESSAGE') !== false
+        && preg_match('/<code>(\d{5,20})<\/code>/', $prompt, $rm)) {
+        $target = $rm[1];
+        $body = trim($text);
+        if ($body !== '') {
+            $res = tg_api('sendMessage', [
+                'chat_id' => $target,
+                'text' => $body,
+            ]);
+            tg_api('sendMessage', [
+                'chat_id' => $chatId,
+                'text' => ! empty($res['ok'])
+                    ? '✅ Reply bhej diya: <code>' . $target . '</code>'
+                    : '❌ Reply fail: ' . (string) ($res['description'] ?? 'Telegram error'),
+                'parse_mode' => 'HTML',
+            ]);
+        }
+        echo json_encode(['ok' => true, 'owner_reply' => true, 'target' => $target]);
+        exit;
+    }
+}
+
+// Owner manual command: /reply <chatId> <message>
+if ($isOwner && preg_match('/^\/reply\s+(\d{5,20})\s+(.+)$/isu', trim($text), $rm)) {
+    $res = tg_api('sendMessage', ['chat_id' => $rm[1], 'text' => trim($rm[2])]);
+    tg_api('sendMessage', [
+        'chat_id' => $chatId,
+        'text' => ! empty($res['ok'])
+            ? '✅ Reply bhej diya: <code>' . $rm[1] . '</code>'
+            : '❌ Reply fail: ' . (string) ($res['description'] ?? 'Telegram error'),
+        'parse_mode' => 'HTML',
+    ]);
+    echo json_encode(['ok' => true, 'owner_reply' => true, 'target' => $rm[1]]);
+    exit;
+}
 
 $forwarded = 0;
 foreach ($OWNERS as $owner) {
@@ -53,9 +95,11 @@ foreach ($OWNERS as $owner) {
         'text' => "📩 <b>NEW MESSAGE</b>\n👤 " . htmlspecialchars($name, ENT_QUOTES, 'UTF-8')
             . "\n🧑‍💻 " . htmlspecialchars($uname, ENT_QUOTES, 'UTF-8')
             . "\n🆔 <code>" . $chatId . '</code>'
-            . "\n💬 " . htmlspecialchars(mb_substr($text, 0, 800), ENT_QUOTES, 'UTF-8'),
+            . "\n💬 " . htmlspecialchars(mb_substr($text, 0, 800), ENT_QUOTES, 'UTF-8')
+            . "\n\n↩️ <b>Is message ka reply karke isi user ko private reply bhejo.</b>",
         'parse_mode' => 'HTML',
         'disable_web_page_preview' => true,
+        'reply_markup' => ['force_reply' => true, 'input_field_placeholder' => 'Reply to this user'],
     ]);
     if (! empty($m['message_id'])) {
         $cp = tg_api('copyMessage', [
