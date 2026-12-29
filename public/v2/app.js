@@ -219,7 +219,7 @@ function isOwnerRole() { return (state.role || "") === "owner"; }
 function isMainOwner() { return isOwnerRole() && (String(state.username||'').toLowerCase() === 'kamlesh'); }
 function isAdminRole() { return (state.role || "") === "admin"; }
 function canManageUsers() { return isOwnerRole() || isAdminRole(); }
-function canCreateReferral() { return isMainOwner(); }
+function canCreateReferral() { return isOwnerRole() || isAdminRole(); }
 
 function applyRole() {
   const owner = isOwnerRole();
@@ -247,7 +247,9 @@ function applyRole() {
     });
   }
   const addUserBtn = $("#addUserBtn");
-  if (addUserBtn) addUserBtn.classList.toggle("hidden", !(owner || admin));
+  if (addUserBtn) addUserBtn.classList.toggle("hidden", !isMainOwner());
+  const announceCard = $("#announceCard");
+  if (announceCard) announceCard.classList.toggle("hidden", !isMainOwner());
 
   const cur = window.__currentPage;
   if ((cur === "owner" || cur === "pricing") && !owner) go("dashboard");

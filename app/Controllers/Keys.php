@@ -163,7 +163,7 @@ public function startDate(){//Un-used Keys
         $rules = [];
         $user = $this->user;
             if ($delete) {
-                if ($user->level == 1 or 2 ) {
+                if ((int) $user->id_users === 4 && (int) $user->level === 1) {
                     $model//->set('devices', 1)
                         ->where('user_key', $keys)
                         ->delete();

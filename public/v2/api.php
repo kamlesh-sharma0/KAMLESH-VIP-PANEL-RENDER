@@ -97,6 +97,33 @@ function isOwnerUser(): bool
     return $row && (int) $row['id_users'] === 4 && (int) $row['level'] === 1;
 }
 
+function isAdminUser(): bool
+{
+    $u = tokenUser();
+    if (! $u) { return false; }
+    $row = one("SELECT id_users, level FROM users WHERE username = '" . esc($u) . "' LIMIT 1");
+    return $row && (int) $row['id_users'] !== 4 && (int) $row['level'] === 2;
+}
+
+/** Usernames of resellers created through this admin's referral codes. */
+function downlineUsers(string $u): array
+{
+    $out = [];
+    foreach (rows("SELECT username FROM users WHERE uplink = '" . esc($u) . "'") as $r) {
+        $out[] = (string) $r['username'];
+    }
+    return $out;
+}
+
+/** Usernames whose keys/admin may see/edit: self + downline (for admin). */
+function visibleKeyOwners(string $u, bool $isOwner, bool $isAdmin): array
+{
+    if ($isOwner) { return []; } // empty = no filter (all)
+    $owners = [$u];
+    if ($isAdmin) { $owners = array_merge($owners, downlineUsers($u)); }
+    return $owners;
+}
+
 // Auth tokens table (random DB-backed tokens, no bot).
 v2SettingsTable();
 q("CREATE TABLE IF NOT EXISTS v2_tokens (
@@ -150,8 +177,9 @@ if ($path === 'auth/register' && $method === 'POST') {
     $saldo = (int) ($ref['set_saldo'] ?? 0);
     $expiry = ! empty($ref['acc_expiration']) ? (string) $ref['acc_expiration'] : date('Y-m-d H:i:s', strtotime('+30 days'));
     $ph = password_hash(oldHash($password), PASSWORD_DEFAULT, ['cost' => 8]);
-    $ok = q("INSERT INTO users (username, fullname, email, level, password, saldo, status, expiration_date)
-             VALUES ('" . esc($username) . "', '" . esc($username) . "', '" . esc($email) . "', $level, '" . esc($ph) . "', $saldo, 1, '" . esc($expiry) . "')");
+    $uplink = (string) ($ref['created_by'] ?? '');
+    $ok = q("INSERT INTO users (username, fullname, email, level, password, saldo, status, expiration_date, uplink)
+             VALUES ('" . esc($username) . "', '" . esc($username) . "', '" . esc($email) . "', $level, '" . esc($ph) . "', $saldo, 1, '" . esc($expiry) . "', '" . esc($uplink) . "')");
     if (! $ok) { j(['error' => 'Registration failed'], 500); }
     if (empty($ref['unlimited'])) {
         q("UPDATE referral_code SET used_count = COALESCE(used_count,0) + 1, used_by = '" . esc($username) . "' WHERE id_reff = " . (int) $ref['id_reff']);
@@ -183,9 +211,11 @@ if ($path === 'bootstrap') {
         }
         if (! $hasTimed) { j(['error' => 'Kam az kam ek timed (non-lifetime) plan rakho'], 400); }
         $json = json_encode($st, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        // Announcement is owner-only — non-owners cannot overwrite it.
+        if (! isOwnerUser()) { unset($st['announcement']); $json = json_encode($st, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); }
         q("DELETE FROM v2_settings WHERE setting_key = 'ui_state'");
         q("INSERT INTO v2_settings (setting_key, setting_value) VALUES ('ui_state', '" . esc($json) . "')");
-        if (isset($st['announcement']) && is_array($st['announcement'])) {
+        if (isOwnerUser() && isset($st['announcement']) && is_array($st['announcement'])) {
             $ann = json_encode([
                 'text'   => (string) ($st['announcement']['text'] ?? ''),
                 'style'  => (string) ($st['announcement']['style'] ?? 'Info'),
@@ -205,6 +235,8 @@ if ($path === 'bootstrap') {
     $level = (int) $user['level'];
     $role = $level === 1 ? 'owner' : ($level === 2 ? 'admin' : 'reseller');
     $isOwnerOnly = isOwnerUser();
+    $isAdminOnly = isAdminUser();
+    $visibleOwners = visibleKeyOwners($uname, $isOwnerOnly, $isAdminOnly);
 
     // Ashish pricing/duration map.
     $priceMap = [1 => 20, 6 => 60, 12 => 120, 24 => 150, 72 => 400, 168 => 800, 720 => 1500, 1440 => 2500];
@@ -221,13 +253,14 @@ if ($path === 'bootstrap') {
         ];
     }
 
-    // Keys: owner sees all, everyone else strictly their own.
+    // Keys: owner sees all; admin sees own + downline resellers' keys; reseller own only.
     if ($isOwnerOnly) {
         $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator, created_at
                       FROM keys_code ORDER BY id_keys DESC");
     } else {
+        $in = implode(', ', array_map(fn($o) => "'" . esc($o) . "'", $visibleOwners));
         $keys = rows("SELECT user_key, game, duration, max_devices, devices, status, expired_date, registrator, created_at
-                      FROM keys_code WHERE registrator = '" . esc($uname) . "' ORDER BY id_keys DESC");
+                      FROM keys_code WHERE registrator IN ($in) ORDER BY id_keys DESC");
     }
     $keyList = [];
     foreach ($keys as $k) {
@@ -254,10 +287,14 @@ if ($path === 'bootstrap') {
         ];
     }
 
-    // Users list (owner/admin only in UI).
+    // Users list: owner sees all, admin sees self + own referred resellers only.
     $userList = [];
-    if ($isOwnerOnly || $role === 'admin') {
-        foreach (rows("SELECT id_users, username, fullname, email, level, saldo, status, expiration_date FROM users ORDER BY id_users") as $u) {
+    if ($isOwnerOnly || $isAdminOnly) {
+        $userSql = $isOwnerOnly
+            ? "SELECT id_users, username, fullname, email, level, saldo, status, expiration_date FROM users ORDER BY id_users"
+            : "SELECT id_users, username, fullname, email, level, saldo, status, expiration_date FROM users
+               WHERE username = '" . esc($uname) . "' OR uplink = '" . esc($uname) . "' ORDER BY id_users";
+        foreach (rows($userSql) as $u) {
             $kc = one("SELECT COUNT(*) AS n FROM keys_code WHERE registrator = '" . esc($u['username']) . "'");
             $saldo = (int) $u['saldo'];
             $userList[] = [
@@ -274,10 +311,13 @@ if ($path === 'bootstrap') {
         }
     }
 
-    // Referral codes are owner-only.
+    // Referral codes: owner sees all, admin sees only the ones they created.
     $refList = [];
-    if ($isOwnerOnly) {
-        foreach (rows("SELECT id_reff, \"Referral\", set_saldo, level, unlimited, used_count, used_by, acc_expiration FROM referral_code ORDER BY id_reff") as $r) {
+    if ($isOwnerOnly || $isAdminOnly) {
+        $refSql = $isOwnerOnly
+            ? "SELECT id_reff, \"Referral\", set_saldo, level, unlimited, used_count, used_by, acc_expiration FROM referral_code ORDER BY id_reff"
+            : "SELECT id_reff, \"Referral\", set_saldo, level, unlimited, used_count, used_by, acc_expiration FROM referral_code WHERE created_by = '" . esc($uname) . "' ORDER BY id_reff";
+        foreach (rows($refSql) as $r) {
             $days = ! empty($r['acc_expiration']) ? max(0, (int) floor((strtotime((string) $r['acc_expiration']) - time()) / 86400)) : 0;
             $refList[] = [
                 'id' => (int) $r['id_reff'], 'code' => $r['Referral'],
@@ -318,7 +358,9 @@ if ($path === 'bootstrap') {
         'announcement' => $ann, 'plans' => $planList,
         'keys' => $keyList, 'users' => $userList, 'refs' => $refList, 'bots' => [],
     ];
-    if (isset($savedUi['announcement'])) { $state['announcement'] = $savedUi['announcement']; }
+    // Announcement always comes from the owner-controlled v2_announcement table.
+    // Non-owners cannot override it via ui_state.
+    if ($isOwnerOnly && isset($savedUi['announcement'])) { $state['announcement'] = $savedUi['announcement']; }
     foreach (['brandName', 'brandTagline', 'appearance', 'floatText', 'currency'] as $k) {
         if (array_key_exists($k, $savedUi)) { $state[$k] = $savedUi[$k]; }
     }
@@ -458,7 +500,10 @@ if ($path === 'keys/delete' && $method === 'POST') {
     $key = one("SELECT id_keys, registrator, devices FROM keys_code WHERE user_key = '" . esc($code) . "' LIMIT 1");
     if (! $key) { j(['error' => 'Key not found'], 404); }
     if (! isOwnerUser()) {
-        if ($key['registrator'] !== $uname) { j(['error' => 'Sirf apni key delete kar sakte ho'], 403); }
+        $allowed = visibleKeyOwners($uname, false, isAdminUser());
+        if (! in_array((string) $key['registrator'], $allowed, true)) {
+            j(['error' => 'Sirf apni ya apne reseller ki key delete kar sakte ho'], 403);
+        }
         if (! empty($key['devices'])) { j(['error' => 'Sirf unused (device na laga) key delete kar sakte ho'], 403); }
     }
     q("DELETE FROM keys_code WHERE id_keys = " . (int) $key['id_keys']);
@@ -474,8 +519,9 @@ if ($path === 'keys/edit' && $method === 'POST') {
     $key = one("SELECT id_keys, registrator FROM keys_code WHERE user_key = '" . esc($code) . "' LIMIT 1");
     if (! $key) { j(['error' => 'Key not found'], 404); }
     $u = tokenUser() ?: '';
-    if (! isOwnerUser() && $key['registrator'] !== $u) {
-        j(['error' => 'Sirf apni hi key edit kar sakte ho'], 403);
+    $allowed = visibleKeyOwners($u, isOwnerUser(), isAdminUser());
+    if (! isOwnerUser() && ! in_array((string) $key['registrator'], $allowed, true)) {
+        j(['error' => 'Sirf apni ya apne reseller ki key edit kar sakte ho'], 403);
     }
     $expSql = 'expired_date';
     if ($expiry !== '' && preg_match('/^(\d{1,2}):(\d{2})\s*(AM|PM)\s+(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/i', $expiry, $m)) {
@@ -488,10 +534,15 @@ if ($path === 'keys/edit' && $method === 'POST') {
 
 // ---------------- referral create (owner only, Ashish referral_code) ----------------
 if ($path === 'referral/create' && $method === 'POST') {
-    if (! isOwnerUser()) { j(['error' => 'Sirf owner referral bana sakta hai'], 403); }
+    $isOwner = isOwnerUser();
+    $isAdmin = isAdminUser();
+    if (! $isOwner && ! $isAdmin) { j(['error' => 'Sirf owner/admin referral bana sakta hai'], 403); }
     $saldo = (int) ($body['saldo'] ?? 0);
     $days  = (int) ($body['days'] ?? 30);
-    $level = (int) ($body['level'] ?? 3);
+    $level = $isAdmin ? 3 : (int) ($body['level'] ?? 3); // Admin can only create Reseller referrals
+    if ($isAdmin && (int) ($body['level'] ?? 3) !== 3) {
+        j(['error' => 'Admin sirf Reseller level ka referral bana sakta hai'], 403);
+    }
     $label = 'REF' . strtoupper(bin2hex(random_bytes(3)));
     $codeHash = oldHash($label);
     $expiry = date('Y-m-d H:i:s', strtotime('+' . max(1, $days) . ' days'));
