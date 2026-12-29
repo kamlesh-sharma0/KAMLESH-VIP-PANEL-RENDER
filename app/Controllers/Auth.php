@@ -99,7 +99,7 @@ class Auth extends BaseController
             if ($cekUser) {
                 $hashPassword = create_password($password, false);
                 if (password_verify($hashPassword, $cekUser->password)) {
-                    $time = \CodeIgniter\I18n\Time::now();
+                    $time = new \CodeIgniter\I18n\Time;
                     $data = [
                         'userid' => $cekUser->id_users,
                         'unames' => $cekUser->username,
@@ -195,7 +195,7 @@ class Auth extends BaseController
             $validation = Services::validation();
             if (!$rCheck) {
                 $validation->setError('referral', 'Wrong referral, please try again.');
-            } elseif (empty($rCheck->unlimited) && $rCheck->used_by) {
+            } elseif ($rCheck->used_by) {
                 $validation->setError('referral', "Wrong referral, code has been used &middot; $rCheck->used_by.");
             } else {
                 $hashPassword = create_password($password);
@@ -213,9 +213,9 @@ class Auth extends BaseController
                 ];
                 $ids = $this->userModel->insert($data_register, true);
                 if ($ids) {
-                    // Count every successful registration. Only single-use codes
-                    // get locked to the username; unlimited codes stay reusable.
-                    $mCode->useReferral($referral, $userna, empty($rCheck->unlimited));
+                    // Every panel referral code is single-use and locks to the
+                    // username that registered with it.
+                    $mCode->useReferral($referral, $userna);
                     $msg = "Register Successfuly!";
                     return redirect()->to('login')->with('msgSuccess', $msg);
                 }

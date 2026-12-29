@@ -15,7 +15,7 @@ class Keys extends BaseController
         $this->userModel = new UserModel();
         $this->user = $this->userModel->getUser();
         $this->model = new KeysModel();
-        $this->time = \CodeIgniter\I18n\Time::now();
+        $this->time = new \CodeIgniter\I18n\Time;
         $user = $this->user;
         $this->userId=session()->get('userid');
         /* ------- Game ------- */
@@ -111,7 +111,6 @@ public function download_new_Keys(){
         }
 }
 public function alterKeys(){//Used Keys
-    if ((int) session()->get('userid') !== 4) { return redirect()->to('login'); }
     $model=$this->model;
     $user = $this->user;
     $data = $model->where('registrator =', $user->username)->where('expired_date <',  date('Y-m-d H:i:s'))->delete();
@@ -140,7 +139,6 @@ return redirect()->back()->with('msgSuccess', 'success');
 }
 
 public function startDate(){//Un-used Keys
-    if ((int) session()->get('userid') !== 4) { return redirect()->to('login'); }
     echo  date('Y-m-d H:i:s');
     $model=$this->model;
     $user = $this->user;
@@ -165,7 +163,7 @@ public function startDate(){//Un-used Keys
         $rules = [];
         $user = $this->user;
             if ($delete) {
-                if ((int) $user->id_users === 4 && (int) $user->level === 1) {
+                if ($user->level == 1 or 2 ) {
                     $model//->set('devices', 1)
                         ->where('user_key', $keys)
                         ->delete();
@@ -457,31 +455,18 @@ public function startDate(){//Un-used Keys
         $drtn = $this->request->getPost('duration');
          $twst = $this->request->getPost('custominput');
         $cuslicense = $this->request->getPost('cuslicense');
-        $loopcount = $this->request->getPost('loopcount');
-        $getPrice = getPrice($this->price, $drtn, $loopcount, $maxd);
-        
-       if ($loopcount == "1"){
-        $loopcount = 6;
-        
+        $loopcount = (string) $this->request->getPost('loopcount');
+
+        // The dropdown value is a mode code, not the real key count.
+        $keyCounts = ['5' => 1, '1' => 5, '2' => 10, '3' => 25, '4' => 50];
+        $keyCount  = $keyCounts[$loopcount] ?? 1;
+
+        // A custom key is always a single key.
+        if ($twst === 'custom') {
+            $keyCount = 1;
         }
-        
-        else if ($loopcount == "2"){
-        $loopcount = 11;
-  
-        }
-        
-        else if ($loopcount == "3"){
-        $loopcount = 51;
-  
-        }
-        else if ($loopcount == "4"){
-        $loopcount = 101;
-        
-        }
-        else if ($loopcount == "5"){
-        $loopcount = 2;
-        
-        }
+
+        $getPrice = getPrice($this->price, $drtn, $keyCount, $maxd);
           $game_list = implode(",", array_keys($this->game_list));
           $form_rules = [
               'game' => [
@@ -509,6 +494,11 @@ public function startDate(){//Un-used Keys
               ],
           ];
           $validation = Services::validation();
+
+          if ($getPrice === false) {
+              return redirect()->back()->withInput()->with('msgDanger', 'Invalid duration or key amount.');
+          }
+
           $reduceCheck = ($user->saldo - $getPrice);
           if ($reduceCheck < 0) {
               $validation->setError('duration', 'Insufficient balance');
@@ -522,8 +512,11 @@ public function startDate(){//Un-used Keys
                        $data='';
 
                  // * reseller reduce saldo
-                 for($i=1;$i<$loopcount;$i++){
-              $license = $user->username.'x'. random_string('alnum', 15);
+                 for($i=1;$i<=$keyCount;$i++){
+              $durationCode = ((int) $drtn % 24 === 0)
+                  ? ((int) $drtn / 24) . 'D'
+                  : (int) $drtn . 'H';
+              $license = $user->username . $durationCode . random_string('alnum', 8);
                        $model = $this->model;
 
 if ($twst == "custom") {

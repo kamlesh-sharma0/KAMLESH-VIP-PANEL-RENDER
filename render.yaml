@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: kamlesh-vip-panel
+    name: kamlesh-paid-panel
     runtime: docker
     plan: free
     region: singapore
@@ -11,11 +11,5 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
-      - key: TELEGRAM_BOT_TOKEN
-        sync: false
-      - key: TELEGRAM_WEBHOOK_SECRET
-        sync: false
-      - key: TELEGRAM_ALLOWED_IDS
-        sync: false
-      - key: TELEGRAM_BOT_USERNAME
-        value: SRCWALA1_KEY_bot
+      - key: CI_ENVIRONMENT
+        value: production

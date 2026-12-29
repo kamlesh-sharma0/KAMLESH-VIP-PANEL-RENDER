@@ -1339,3 +1339,12 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .row-side .btn.btn-soft .i { width: 13px !important; height: 13px !important; }
   .row-side .icon-btn { width: 28px !important; height: 28px !important; }
 }
+
+/* ------------------------------ bot-free build (Ashish-style system) ------------------------------ */
+#tgFab, #botNavBtn, #page-bot, #authTgLink, .bot-nav,
+#authLogo, #botPageForm, #botPageStatus,
+label:has(#euChatId), label:has(#euTgUsername),
+#signupForm label:has(input[name="chat_id"]),
+#signupForm label:has(input[name="tg_username"]) {
+  display: none !important;
+}

@@ -84,7 +84,7 @@ function setDevice($devicesPost, $max)
 
 function getPrice($price, $duration, $bulk_key, $device_max)
 {
-    $priceReal = $price[$duration];
+    $priceReal = $price[$duration] ?? 0;
     $ressample = ($priceReal * $bulk_key);
     $result = ($ressample * $device_max);
     return ($result <= 0) ? false : $result;

@@ -21,20 +21,8 @@ class User extends BaseController
     {
         $this->userid = session()->userid;
         $this->model = new UserModel();
-        $this->user = $this->userid ? $this->model->getUser($this->userid) : null;
-
-        // A stale session (e.g. the account was deleted) must never reach a
-        // view that dereferences $user — clear it and send the user to login.
-        if (! $this->user) {
-            session()->destroy();
-
-            if (! is_cli() && ! request()->is('ajax')) {
-                redirect()->to(base_url('login'))->send();
-                exit;
-            }
-        }
-
-        $this->time = \CodeIgniter\I18n\Time::now();
+        $this->user = $this->model->getUser($this->userid);
+        $this->time = new \CodeIgniter\I18n\Time;
         
         $this->accExpire = [
            1 => '1 Day',
@@ -65,28 +53,44 @@ class User extends BaseController
     
      public function ref_index()
     {
-        $user = $this->user;
-        
-        if ($this->request->getPost())
-        if (($user->level == 1) || ($user->level == 2)){
-		return $this->reff_action();
-	     }
-	     else {
-	         
-	         return redirect()->to('dashboard')->with('msgWarning','Access Denied!');
-	     }
+        $user  = $this->user;
+        $level = (int) $user->level;
 
-        $mCode = new CodeModel();
+        // Owner and admin can open this page. Resellers cannot create codes.
+        if (! in_array($level, [1, 2], true)) {
+            return redirect()->to('dashboard')->with('msgWarning', 'Access Denied!');
+        }
+
+        if ($this->request->getPost()) {
+            return $this->reff_action();
+        }
+
+        // Admin sees only the reseller codes they created; owner sees all.
+        $createdBy = $level === 1 ? null : (string) session('unames');
+
+        $mCode      = new CodeModel();
         $validation = Services::validation();
-        $sumRow = \Config\Database::connect()->table('referral_code')->selectSum('used_count')->get()->getRowArray();
+        $db         = \Config\Database::connect();
+
+        $sumQuery = $db->table('referral_code');
+        if ($createdBy !== null) {
+            $sumQuery->where('created_by', $createdBy);
+        }
+        $sumRow = $sumQuery->selectSum('used_count')->get()->getRowArray();
+
+        $accLevel = $this->accLevel;
+        if ($level === 2) {
+            $accLevel = [3 => 'Reseller'];
+        }
+
         $data = [
             'title' => 'Referral',
             'user' => $user,
             'time' => $this->time,
-            'code' => $mCode->getCode(),
+            'code' => $mCode->getCode(10, 'DESC', $createdBy),
             'accExpire' => $this->accExpire,
-            'accLevel' => $this->accLevel,
-            'total_code' => $mCode->countAllResults(),
+            'accLevel' => $accLevel,
+            'total_code' => $mCode->countForCreator($createdBy),
             'total_uses' => (int) ($sumRow['used_count'] ?? 0),
             'validation' => $validation
         ];
@@ -96,10 +100,23 @@ class User extends BaseController
 
     private function reff_action()
     {
+        $level = (int) $this->user->level;
+
+        if (! in_array($level, [1, 2], true)) {
+            return redirect()->to('dashboard')->with('msgWarning', 'Access Denied!');
+        }
+
         $saldo = $this->request->getPost('set_saldo');
         $user_expire = $this->request->getPost('accExpire');
-        $accLevel1 = $this->request->getPost('accLevel');
+        $accLevel1 = (int) $this->request->getPost('accLevel');
         $accExpire = $this->time::now()->addDays($user_expire);
+
+        // Admin may create reseller referrals only. Owner may create any.
+        $allowedLevels = $level === 1 ? [1, 2, 3] : [3];
+        if (! in_array($accLevel1, $allowedLevels, true)) {
+            return redirect()->back()->withInput()->with('msgDanger', 'Aap is level ka referral nahi bana sakte.');
+        }
+
         $form_rules = [
             'set_saldo' => [
                 'label' => 'saldo',
@@ -114,6 +131,13 @@ class User extends BaseController
                 'errors' => [
                      'greater_than_equal_to' => 'Invalid Days, cannot set to expired.'
                 ]
+            ],
+            'accLevel' => [
+                'label' => 'Account Level',
+                'rules' => 'required|in_list[1,2,3]',
+                'errors' => [
+                    'in_list' => 'Invalid account level.'
+                ]
             ]
         ];
 
@@ -122,21 +146,15 @@ class User extends BaseController
         } else {
             $code = random_string('alnum', 6);
             $codeHash = create_password($code, false);
-            $unlimited = $this->request->getPost('unlimited') ? 1 : 0;
             $referral_code = [
                 'code' => $codeHash,
                 'Referral' => $code,
                 'level' => $accLevel1,
                 'set_saldo' => ($saldo < 1 ? 0 : $saldo),
-                'unlimited' => $unlimited,
+                'unlimited' => 0,
                 'created_by' => session('unames'),
                 'acc_expiration' => $accExpire
             ];
-            if ($unlimited) {
-                // Never runs out: highest int saldo + far-future expiry.
-                $referral_code['set_saldo'] = 2147483647;
-                $referral_code['acc_expiration'] = '2099-12-31 23:59:59';
-            }
             $mCode = new CodeModel();
             $ids = $mCode->insert($referral_code, true);
             if ($ids) {
@@ -329,10 +347,6 @@ class User extends BaseController
     {
         $user = $this->user;
 
-        // The floating Telegram button opens settings?tg=1#telegram. The user
-        // simply pastes the Chat ID shown by the bot; no code copying needed.
-        if ($this->request->getPost('telegram_chat_form'))
-            return $this->telegram_link_chat();
         if (($user->level == 1) || ($user->level == 2)) 
         {
             if ($this->request->getPost('password_form'))
@@ -345,156 +359,15 @@ class User extends BaseController
         $user = $this->user;
         $validation = Services::validation();
 
-        helper('telegram');
-        $db = db_connect();
-        telegram_ensure_schema($db);
-        $telegramLink = $db->table('telegram_links')
-            ->where('id_users', (int) $user->id_users)
-            ->get()
-            ->getRow();
-
         $data = [
             'title' => 'Settings',
             'user' => $user,
             'time' => $this->time,
             'validation' => $validation,
-            'tg_link' => $telegramLink,
-            'tg_bot' => \App\Libraries\TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot'),
         ];
         return view('User/settings', $data);
     }
 
-    /**
-     * Open the bot with a one-time deep-link code so the user only has to
-     * press Start. The webhook links the chat automatically.
-     */
-    public function telegram_auto_link()
-    {
-        if (! session()->get('userid')) {
-            return redirect()->to('login');
-        }
-
-        helper('telegram');
-
-        $bot = \App\Libraries\TelegramApi::envValue('TELEGRAM_BOT_USERNAME', 'SRCWALA1_KEY_bot');
-        $api = new \App\Libraries\TelegramApi();
-
-        if (! $api->isConfigured()) {
-            return redirect()->back()
-                ->with('tg_msg_type', 'danger')
-                ->with('tg_msg', 'Telegram bot server par set nahi hai.');
-        }
-
-        $db = db_connect();
-        telegram_ensure_schema($db);
-
-        try {
-            $link = telegram_create_link_code($db, (int) $this->user->id_users);
-        } catch (\Throwable $e) {
-            log_message('error', 'Could not create Telegram link code: {message}', ['message' => $e->getMessage()]);
-
-            return redirect()->back()
-                ->with('tg_msg_type', 'danger')
-                ->with('tg_msg', 'Link code nahi ban paya. Dobara try karo.');
-        }
-
-        return redirect()->to('https://t.me/' . rawurlencode($bot) . '?start=' . $link['code']);
-    }
-
-    /**
-     * Link this panel account to a Telegram chat by its numeric Chat ID.
-     *
-     * The bot must be able to message the chat (the user has to press /start
-     * once), which is why we send a confirmation before saving the link.
-     */
-    private function telegram_link_chat()
-    {
-        helper('telegram');
-
-        $chatId = trim((string) $this->request->getPost('telegram_chat_id'));
-
-        if (! preg_match('/^[0-9]{5,20}$/', $chatId)) {
-            return redirect()->back()
-                ->with('tg_msg_type', 'danger')->with('tg_msg', 'Telegram Chat ID sirf numbers me hona chahiye.');
-        }
-
-        $api = new \App\Libraries\TelegramApi();
-
-        if (! $api->isConfigured()) {
-            return redirect()->back()
-                ->with('tg_msg_type', 'danger')->with('tg_msg', 'Telegram bot is not configured on the server.');
-        }
-
-        // Only private chats can be linked, and the chat must exist.
-        $chat = $api->getChat($chatId);
-        if (empty($chat['ok']) || (string) ($chat['result']['type'] ?? '') !== 'private') {
-            return redirect()->back()
-                ->with('tg_msg_type', 'danger')->with('tg_msg', 'Chat ID valid nahi hai. Pehle bot kholo aur Start dabao, phir Chat ID daalo.');
-        }
-
-        $user       = $this->user;
-        $db         = db_connect();
-        $now        = date('Y-m-d H:i:s');
-
-        telegram_ensure_schema($db);
-
-        $db->transBegin();
-
-        try {
-            // One Telegram chat ↔ one panel account.
-            $db->table('telegram_links')->where('telegram_id', $chatId)->delete();
-            $db->table('telegram_links')->where('id_users', (int) $user->id_users)->delete();
-
-            $db->table('telegram_links')->insert([
-                'telegram_id'  => $chatId,
-                'id_users'     => (int) $user->id_users,
-                'username'     => (string) $user->username,
-                'linked_at'    => $now,
-                'fail_count'   => 0,
-                'last_fail_at' => null,
-                'last_text'    => null,
-                'created_at'   => $now,
-                'updated_at'   => $now,
-            ]);
-
-            // Old one-time codes are no longer needed.
-            $db->table('telegram_link_codes')->where('id_users', (int) $user->id_users)->delete();
-
-            if (! $db->transStatus()) {
-                throw new \RuntimeException('Telegram link transaction failed');
-            }
-
-            $db->transCommit();
-        } catch (\Throwable $e) {
-            $db->transRollback();
-            log_message('error', 'Could not save Telegram chat link: {message}', ['message' => $e->getMessage()]);
-
-            return redirect()->back()
-                ->with('tg_msg_type', 'danger')->with('tg_msg', 'Telegram link save nahi hua. Please try again.');
-        }
-
-        $sent = $api->sendMessage(
-            $chatId,
-            "✅ <b>ACCOUNT LINKED</b>\n"
-            . "━━━━━━━━━━━━━━━━━━━━\n"
-            . '👤 Panel user: <b>' . esc($user->username) . "</b>\n"
-            . "⚡ <b>KAMLESH VIP PANEL</b>\n"
-            . "━━━━━━━━━━━━━━━━━━━━\n"
-            . "Ab seedha likho: <i>1 din ka key 10 logo ke liye</i>"
-        );
-
-        if (empty($sent['ok'])) {
-            // The bot cannot message this chat yet, so the link would be dead.
-            $db->table('telegram_links')->where('telegram_id', $chatId)->delete();
-
-            return redirect()->back()
-                ->with('tg_msg_type', 'danger')->with('tg_msg', 'Bot is chat ko message nahi bhej paya. Pehle bot kholo aur Start dabao, phir Chat ID daalo.');
-        }
-
-        return redirect()->back()
-            ->with('tg_msg_type', 'success')->with('tg_msg', 'Telegram link ho gaya. Ab bot se key bana sakte ho.');
-    }
-        
     public function lib()
     {
         $user  = $this->user;
@@ -837,7 +710,7 @@ class User extends BaseController
             $newPassword = create_password($password);
             if (isset($newPassword)) {
         include('conn.php');
-        $CompName = "PROBOT FREE OFFICIAL";
+        $CompName = "ASHISH VIP PANEL LOADER";
         $this->userid = session()->userid;
         $this->model = new UserModel();
         $this->user = $this->model->getUser($this->userid);

@@ -889,7 +889,7 @@ function showShell(name, opts = {}) {
   applyRole();
   let page = opts.page || "dashboard";
   try { if (!opts.page) page = localStorage.getItem("kamlesh_vip_last_page") || "dashboard"; } catch (e) {}
-  const allowed = ["dashboard","keys","pricing","owner","users","referral","settings","notifications","bot"];
+  const allowed = ["dashboard","keys","pricing","owner","users","referral","settings","notifications"];
   if (page === "bot") {
     const bi = $("#botChatId");
     if (bi && state.telegramChatId) bi.value = state.telegramChatId;
