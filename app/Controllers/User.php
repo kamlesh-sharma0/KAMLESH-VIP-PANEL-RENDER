@@ -215,6 +215,9 @@ class User extends BaseController
 
     public function user_delete($userid = false)
     {
+        if ((int) session('userid') !== 4) {
+            return redirect()->to('dashboard')->with('msgWarning', 'Access Denied!');
+        }
         $model = new userModel();
         $data=$model->where('id_users =', $userid)->delete();
         return redirect()->back()->with('msgSuccess', 'success');

@@ -291,8 +291,8 @@ if ($path === 'bootstrap') {
     $userList = [];
     if ($isOwnerOnly || $isAdminOnly) {
         $userSql = $isOwnerOnly
-            ? "SELECT id_users, username, fullname, email, level, saldo, status, expiration_date FROM users ORDER BY id_users"
-            : "SELECT id_users, username, fullname, email, level, saldo, status, expiration_date FROM users
+            ? "SELECT id_users, username, fullname, email, level, saldo, status, expiration_date, uplink FROM users ORDER BY id_users"
+            : "SELECT id_users, username, fullname, email, level, saldo, status, expiration_date, uplink FROM users
                WHERE username = '" . esc($uname) . "' OR uplink = '" . esc($uname) . "' ORDER BY id_users";
         foreach (rows($userSql) as $u) {
             $kc = one("SELECT COUNT(*) AS n FROM keys_code WHERE registrator = '" . esc($u['username']) . "'");
@@ -300,7 +300,7 @@ if ($path === 'bootstrap') {
             $userList[] = [
                 'id' => (int) $u['id_users'], 'username' => $u['username'],
                 'name' => $u['fullname'] ?: $u['username'], 'fullname' => $u['fullname'] ?: $u['username'],
-                'email' => $u['email'], 'uplink' => '', 'expiration_date' => $u['expiration_date'] ?? '',
+                'email' => $u['email'], 'uplink' => $u['uplink'] ?? '', 'expiration_date' => $u['expiration_date'] ?? '',
                 'telegramChatId' => '', 'tgUsername' => '', 'linkedAt' => '',
                 'role' => (int) $u['level'] === 1 ? 'Owner' : ((int) $u['level'] === 2 ? 'Admin' : 'Reseller'),
                 'level' => (int) $u['level'],
@@ -397,8 +397,19 @@ if (preg_match('~^users/(\d+)/credits$~', $path, $m) && $method === 'POST') {
 }
 
 if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'PATCH') {
-    if (! isOwnerUser()) { j(['error' => 'Sirf owner user edit/ban kar sakta hai'], 403); }
+    $isOwner = isOwnerUser();
+    $isAdmin = isAdminUser();
+    if (! $isOwner && ! $isAdmin) { j(['error' => 'Sirf owner/admin user edit/ban kar sakta hai'], 403); }
     $id = (int) $m[1];
+    $target = one("SELECT id_users, username, level, uplink FROM users WHERE id_users = $id LIMIT 1");
+    if (! $target) { j(['error' => 'User nahi mila'], 404); }
+    // Admin can only ban/unban their own referred resellers (level 3, uplink = admin).
+    if ($isAdmin) {
+        if ((int) $target['level'] !== 3 || $target['uplink'] !== tokenUser()) {
+            j(['error' => 'Admin sirf apne referral se bane reseller ko ban kar sakta hai'], 403);
+        }
+        if (! array_key_exists('status', $body)) { j(['error' => 'Admin sirf status (ban/unban) badal sakta hai'], 403); }
+    }
     $fields = [];
     if (isset($body['status'])) {
         $st = $body['status'];
@@ -431,6 +442,25 @@ if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'PATCH') {
             'telegramChatId' => '', 'tgUsername' => '',
         ],
     ]);
+}
+
+// ---------------- delete user (owner any / admin own referred resellers) ----------------
+if (preg_match('~^users/(\d+)$~', $path, $m) && $method === 'DELETE') {
+    $isOwner = isOwnerUser();
+    $isAdmin = isAdminUser();
+    if (! $isOwner && ! $isAdmin) { j(['error' => 'Sirf owner/admin user delete kar sakta hai'], 403); }
+    $id = (int) $m[1];
+    if ($id === 4) { j(['error' => 'Owner account delete nahi ho sakta'], 403); }
+    $target = one("SELECT id_users, username, level, uplink FROM users WHERE id_users = $id LIMIT 1");
+    if (! $target) { j(['error' => 'User nahi mila'], 404); }
+    if ($isAdmin && ((int) $target['level'] !== 3 || $target['uplink'] !== tokenUser())) {
+        j(['error' => 'Admin sirf apne referral se bane reseller ko delete kar sakta hai'], 403);
+    }
+    $tuname = (string) $target['username'];
+    q("DELETE FROM keys_code WHERE registrator = '" . esc($tuname) . "'");
+    q("DELETE FROM v2_tokens WHERE username = '" . esc($tuname) . "'");
+    q("DELETE FROM users WHERE id_users = $id");
+    j(['ok' => true, 'deleted' => $tuname]);
 }
 
 // ---------------- keys generate ----------------

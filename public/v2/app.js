@@ -581,9 +581,12 @@ function renderUsers() {
       <div class="row-side">
         ${owner ? `<button class="icon-btn" data-act="edit-user" data-id="${u.id}" title="Edit user">${ic("edit")}</button>` : ""}
         ${isMainOwner() && u.role !== "Owner" ? `<button class="btn btn-soft btn-sm" data-act="make-owner" data-id="${u.id}">${ic("crown")} Make Owner</button>` : ""}
-        ${owner ? `<button class="icon-btn ${u.status === "Banned" ? "" : "danger"}" data-act="ban-user" data-id="${u.id}" title="${u.status === "Banned" ? "Unban" : "Ban"}">
+        ${((isMainOwner() && u.role !== "Owner") || (isAdminRole() && u.level === 3 && u.uplink === state.username))
+          ? `<button class="icon-btn ${u.status === "Banned" ? "" : "danger"}" data-act="ban-user" data-id="${u.id}" title="${u.status === "Banned" ? "Unban" : "Ban"}">
           ${ic(u.status === "Banned" ? "check" : "ban")}
         </button>` : ""}
+        ${((isMainOwner() && u.role !== "Owner") || (isAdminRole() && u.level === 3 && u.uplink === state.username))
+          ? `<button class="icon-btn danger" data-act="del-user" data-id="${u.id}" title="Delete user">${ic("trash")}</button>` : ""}
       </div>
     </div>`).join("") : emptyState("users", "No users found", "Clear the search.");
   if (pages > 1) {
@@ -1401,6 +1404,16 @@ function handleUserAction(act, id) {
         toast(`${u.name} ${u.status === "Banned" ? "banned" : "unbanned"}`);
       })
       .catch(err => toast(err.message, "err"));
+  }
+  if (act === "del-user") {
+    confirmDialog("Delete user?", `${u.name} aur uski saari keys permanently delete ho jayengi.`, "Delete", async () => {
+      try {
+        await api(`/users/${id}`, { method: "DELETE" });
+        state.users = state.users.filter(x => x.id !== id);
+        state.keys = state.keys.filter(k => k.registrator !== u.username);
+        renderAll(); toast(`${u.name} deleted`);
+      } catch (err) { toast(err.message || "Delete failed", "err"); }
+    });
   }
   if (act === "make-owner") {
     confirmDialog("Make owner?", `${u.name} will get full owner access.`, "Make Owner", () => {
