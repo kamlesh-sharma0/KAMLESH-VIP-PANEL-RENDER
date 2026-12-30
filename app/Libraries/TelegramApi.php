@@ -63,48 +63,58 @@ class TelegramApi
         }
 
         $raw = false;
+        $lastTransportErr = '';
 
-        if (function_exists('curl_init')) {
-            $ch = curl_init($url);
-            curl_setopt_array($ch, [
-                CURLOPT_POST           => true,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_POSTFIELDS     => $payload,
-                CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-                CURLOPT_CONNECTTIMEOUT => 5,
-                CURLOPT_TIMEOUT        => 15,
-            ]);
-            $raw      = curl_exec($ch);
-            $curlErr  = curl_error($ch);
-            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-
-            if ($raw === false) {
-                $this->lastError = 'Telegram request failed: ' . $curlErr;
-                log_message('error', 'Telegram API {method} transport error (HTTP {code})', [
-                    'method' => $method,
-                    'code'   => $httpCode,
+        // Retry once on transient network timeouts (Render -> api.telegram.org).
+        for ($attempt = 1; $attempt <= 2 && $raw === false; $attempt++) {
+            if (function_exists('curl_init')) {
+                $ch = curl_init($url);
+                curl_setopt_array($ch, [
+                    CURLOPT_POST           => true,
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_POSTFIELDS     => $payload,
+                    CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+                    CURLOPT_CONNECTTIMEOUT => 12,
+                    CURLOPT_TIMEOUT        => 25,
                 ]);
+                $raw      = curl_exec($ch);
+                $curlErr  = curl_error($ch);
+                $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_close($ch);
 
-                return ['ok' => false, 'description' => $this->lastError];
+                if ($raw === false) {
+                    $lastTransportErr = $curlErr;
+                    log_message('error', 'Telegram API {method} transport error (attempt {n}, HTTP {code}): {err}', [
+                        'method' => $method,
+                        'n'      => $attempt,
+                        'code'   => $httpCode,
+                        'err'    => $curlErr,
+                    ]);
+                }
+            } else {
+                $context = stream_context_create([
+                    'http' => [
+                        'method'        => 'POST',
+                        'header'        => "Content-Type: application/json\r\n",
+                        'content'       => $payload,
+                        'timeout'       => 25,
+                        'ignore_errors' => true,
+                    ],
+                ]);
+                $raw = @file_get_contents($url, false, $context);
+                if ($raw === false) {
+                    $lastTransportErr = 'no curl';
+                    log_message('error', 'Telegram API {method} transport error (attempt {n}, no curl)', [
+                        'method' => $method, 'n' => $attempt,
+                    ]);
+                }
             }
-        } else {
-            $context = stream_context_create([
-                'http' => [
-                    'method'        => 'POST',
-                    'header'        => "Content-Type: application/json\r\n",
-                    'content'       => $payload,
-                    'timeout'       => 15,
-                    'ignore_errors' => true,
-                ],
-            ]);
-            $raw = @file_get_contents($url, false, $context);
-            if ($raw === false) {
-                $this->lastError = 'Telegram request failed';
-                log_message('error', 'Telegram API {method} transport error (no curl)', ['method' => $method]);
+        }
 
-                return ['ok' => false, 'description' => $this->lastError];
-            }
+        if ($raw === false) {
+            $this->lastError = 'Telegram request failed: ' . $lastTransportErr;
+
+            return ['ok' => false, 'description' => $this->lastError];
         }
 
         $decoded = json_decode($raw, true);
