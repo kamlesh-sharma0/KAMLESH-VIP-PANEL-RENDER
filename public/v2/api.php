@@ -8,6 +8,8 @@ require_once dirname(__DIR__, 2) . '/app/Database/db_bootstrap.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
+// Match CodeIgniter appTimezone (Asia/Kolkata) for all expiry timestamps.
+date_default_timezone_set('Asia/Kolkata');
 
 $conn = $GLOBALS['km_conn'] ?? null;
 $path = trim((string) ($_GET['p'] ?? ''), '/');
@@ -779,8 +781,8 @@ if ($path === 'keys/generate' && $method === 'POST') {
     $isCustom = $custom !== '';
     $days = (int) round($hours / 24);
     $dayTag = $isMinute ? ($minutes . 'M') : ($days >= 1 ? ($days . 'D') : ($hours . 'H'));
-    // Minute keys start their timer immediately at generation.
-    $expValue = $isMinute ? "NOW() + INTERVAL '$minutes minutes'" : 'NULL';
+    // Minute keys start their timer immediately at generation (IST, same as CI4 Connect).
+    $expValue = $isMinute ? "'" . date('Y-m-d H:i:s', time() + $minutes * 60) . "'" : 'NULL';
     if ($isCustom) {
         // User jo bhi type kare — wohi exact key (number ya kuch bhi).
         if (one("SELECT id_keys FROM keys_code WHERE user_key = '" . esc($custom) . "' LIMIT 1")) {
