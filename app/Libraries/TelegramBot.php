@@ -1238,20 +1238,27 @@ class TelegramBot
      */
     private function parseKeyRequest(string $text): ?array
     {
-        $durationPattern = '/(\d+(?:\.\d+)?)\s*(hours?|hrs?|hr|h|ghant(?:a|e|o|on)?|घंटे?|days?|din(?:o|on)?|d|दिन|weeks?|w|haft(?:a|e|o|on)?|हफ्ते?|months?|mahin(?:a|e|o|on)?|महीने?|years?|saal|sal|साल)(?![a-z])/iu';
+        $durationPattern = '/(\d+(?:\.\d+)?)\s*(minutes?|mins?|min|मिनट|hours?|hrs?|hr|h|ghant(?:a|e|o|on)?|घंटे?|days?|din(?:o|on)?|d|दिन|weeks?|w|haft(?:a|e|o|on)?|हफ्ते?|months?|mahin(?:a|e|o|on)?|महीने?|years?|saal|sal|साल)(?![a-z])/iu';
 
         if (! preg_match($durationPattern, $text, $match)) {
             return null;
         }
 
-        $unit = $this->unitToHours((string) $match[2]);
-        if ($unit === null) {
-            return null;
-        }
-
-        $hours = (int) round(((float) $match[1]) * $unit);
-        if ($hours < 1) {
-            return null;
+        $unitWord = mb_strtolower((string) $match[2]);
+        $isMinute = in_array($unitWord, ['min', 'mins', 'minute', 'minutes', 'मिनट'], true);
+        $hours = 0;
+        $minutes = 0;
+        if ($isMinute) {
+            $minutes = max(1, (int) round((float) $match[1]));
+        } else {
+            $unit = $this->unitToHours($unitWord);
+            if ($unit === null) {
+                return null;
+            }
+            $hours = (int) round(((float) $match[1]) * $unit);
+            if ($hours < 1) {
+                return null;
+            }
         }
 
         $devices = 1;
@@ -1266,6 +1273,7 @@ class TelegramBot
 
         return [
             'hours'   => $hours,
+            'minutes' => $minutes,
             'devices' => $devices,
             'count'   => $count,
             'game'    => preg_match('/\b(bgmi|pubg)\b/iu', $text) ? 'PUBG' : 'PUBG',
@@ -1275,7 +1283,7 @@ class TelegramBot
     private function isDurationWord(string $word): bool
     {
         return (bool) preg_match(
-            '/^(hours?|hrs?|hr|h|ghant(?:a|e|o|on)?|घंटे?|days?|din(?:o|on)?|d|दिन|weeks?|w|haft(?:a|e|o|on)?|हफ्ते?|months?|mahin(?:a|e|o|on)?|महीने?|years?|saal|sal|साल)$/iu',
+            '/^(minutes?|mins?|min|मिनट|hours?|hrs?|hr|h|ghant(?:a|e|o|on)?|घंटे?|days?|din(?:o|on)?|d|दिन|weeks?|w|haft(?:a|e|o|on)?|हफ्ते?|months?|mahin(?:a|e|o|on)?|महीने?|years?|saal|sal|साल)$/iu',
             trim($word)
         );
     }
@@ -1709,6 +1717,7 @@ class TelegramBot
         }
 
         $hours   = (int) ($request['hours'] ?? 0);
+        $minutes = (int) ($request['minutes'] ?? 0);
         $devices = (int) ($request['devices'] ?? 1);
         $count   = (int) ($request['count'] ?? 1);
         $game    = (string) ($request['game'] ?? 'PUBG');
@@ -1717,31 +1726,23 @@ class TelegramBot
             $game = 'PUBG';
         }
 
-        if ($hours < 1) {
+        // No cap on duration (hours/days/minutes), devices, or key count.
+        if ($hours < 1 && $minutes < 1) {
             $this->reply('⏱ Kitne din ka key chahiye?');
 
             return;
         }
 
-        if ($hours > 87600) {
-            $this->reply('❌ Maximum duration is 3650 days.');
-
-            return;
+        if ($devices < 1) {
+            $devices = 1;
         }
 
-        if ($devices < 1 || $devices > 500) {
-            $this->reply('❌ Devices 1 se 500 ke beech hone chahiye.');
-
-            return;
+        if ($count < 1) {
+            $count = 1;
         }
 
-        if ($count < 1 || $count > 50) {
-            $this->reply('❌ Ek baar me 1 se 50 keys ban sakti hain.');
-
-            return;
-        }
-
-        $unitPrice  = $this->priceFor($hours) * $devices;
+        $perUnitPrice = $minutes > 0 ? (int) ($this->prices[1] ?? 20) : $this->priceFor($hours);
+        $unitPrice  = $perUnitPrice * $devices;
         $totalPrice = $unitPrice * $count;
         $unlimited  = (int) $user->saldo >= 2000000000;
 
@@ -1780,6 +1781,11 @@ class TelegramBot
                 }
             }
 
+            // Minute keys start their timer at generation (same IST clock as Connect).
+            $expiredDate = $minutes > 0
+                ? \CodeIgniter\I18n\Time::now()->addMinutes($minutes)->toDateTimeString()
+                : null;
+
             for ($i = 0; $i < $count; $i++) {
                 $license = $this->uniqueKey((string) $user->username);
 
@@ -1787,7 +1793,7 @@ class TelegramBot
                     'game'         => $game,
                     'user_key'     => $license,
                     'duration'     => $hours,
-                    'expired_date' => null,
+                    'expired_date' => $expiredDate,
                     'max_devices'  => $devices,
                     'devices'      => null,
                     'status'       => 1,
