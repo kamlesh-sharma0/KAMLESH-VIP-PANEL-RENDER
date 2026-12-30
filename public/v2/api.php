@@ -444,15 +444,17 @@ if ($path === 'bootstrap') {
         $normPlans = [];
         foreach ($savedUi['plans'] as $p) {
             if (! is_array($p)) { continue; }
-            $hrs = (int) ($p['hours'] ?? $p['duration'] ?? 24);
+            $unit = strtolower((string) ($p['unit'] ?? 'hour'));
+            $hrs = $unit === 'minute' ? 0 : (int) ($p['hours'] ?? $p['duration'] ?? 24);
             $per = (int) ($p['per'] ?? $p['price'] ?? 0);
             $lbl = (string) ($p['label'] ?? $p['title'] ?? ($hrs . ' Hours'));
             $normPlans[] = [
                 'id'       => (string) ($p['id'] ?? ('plan-' . $hrs)),
                 'title'    => (string) ($p['title'] ?? $lbl),
                 'label'    => $lbl,
-                'duration' => $hrs,
+                'duration' => (int) ($p['duration'] ?? ($unit === 'minute' ? 1 : $hrs)),
                 'hours'    => $hrs,
+                'unit'     => $unit === 'minute' ? 'minute' : 'hour',
                 'price'    => $per,
                 'per'      => $per,
                 'total'    => (int) ($p['total'] ?? $per),
@@ -766,7 +768,9 @@ if ($path === 'keys/edit' && $method === 'POST') {
 }
 
 if ($path === 'keys/generate' && $method === 'POST') {
-    $hours = (int) ($body['duration'] ?? 24);
+    $isMinute = (strtolower((string) ($body['unit'] ?? '')) === 'minute') || isset($body['minutes']);
+    $minutes  = max(1, (int) ($body['minutes'] ?? $body['duration'] ?? 1));
+    $hours    = $isMinute ? 0 : (int) ($body['duration'] ?? 24);
     $devices = (int) ($body['devices'] ?? 1);
     $count = (int) ($body['count'] ?? 1);
     $game = strtoupper(trim((string) ($body['game'] ?? 'PUBG'))) ?: 'PUBG';
@@ -774,7 +778,9 @@ if ($path === 'keys/generate' && $method === 'POST') {
     $custom = trim((string) ($body['custom'] ?? ''));
     $isCustom = $custom !== '';
     $days = (int) round($hours / 24);
-    $dayTag = $days >= 1 ? ($days . 'D') : ($hours . 'H');
+    $dayTag = $isMinute ? ($minutes . 'M') : ($days >= 1 ? ($days . 'D') : ($hours . 'H'));
+    // Minute keys start their timer immediately at generation.
+    $expValue = $isMinute ? "NOW() + INTERVAL '$minutes minutes'" : 'NULL';
     if ($isCustom) {
         // User jo bhi type kare — wohi exact key (number ya kuch bhi).
         if (one("SELECT id_keys FROM keys_code WHERE user_key = '" . esc($custom) . "' LIMIT 1")) {
@@ -795,7 +801,7 @@ if ($path === 'keys/generate' && $method === 'POST') {
             } while (one("SELECT id_keys FROM keys_code WHERE user_key = '" . esc($key) . "' LIMIT 1"));
         }
         q("INSERT INTO keys_code (user_key, game, duration, max_devices, devices, status, expired_date, registrator, created_at)
-           VALUES ('" . esc($key) . "', '" . esc($game) . "', $hours, $devices, NULL, 1, NULL, '" . esc($uname) . "', NOW())");
+           VALUES ('" . esc($key) . "', '" . esc($game) . "', $hours, $devices, NULL, 1, $expValue, '" . esc($uname) . "', NOW())");
         $made[] = $key;
     }
     j(['ok' => true, 'keys' => $made]);

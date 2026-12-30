@@ -1275,7 +1275,12 @@ async function generateKeys(e) {
     // Save to the OLD database through the V2 API.
     const data = await api("/keys/generate", {
       method: "POST",
-      body: { duration: plan.hours || plan.duration, devices, count, game, custom }
+      body: {
+        duration: plan.hours || plan.duration,
+        unit: plan.unit || "hour",
+        minutes: plan.unit === "minute" ? Number(plan.duration || plan.minutes || 1) : 0,
+        devices, count, game, custom
+      }
     });
     const codes = (data && data.keys) || [];
     const newKeys = codes.map((code, i) => ({
