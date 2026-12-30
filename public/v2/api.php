@@ -770,7 +770,7 @@ if ($path === 'keys/edit' && $method === 'POST') {
 }
 
 if ($path === 'keys/generate' && $method === 'POST') {
-    $isMinute = (strtolower((string) ($body['unit'] ?? '')) === 'minute') || isset($body['minutes']);
+    $isMinute = (strtolower((string) ($body['unit'] ?? '')) === 'minute') || ((int) ($body['minutes'] ?? 0) > 0);
     $minutes  = max(1, (int) ($body['minutes'] ?? $body['duration'] ?? 1));
     $hours    = $isMinute ? 0 : (int) ($body['duration'] ?? 24);
     $devices = (int) ($body['devices'] ?? 1);
