@@ -137,7 +137,17 @@ if ($path === 'auth/register' && $method === 'POST') {
     $email    = trim((string) ($body['email'] ?? ''));
     $password = (string) ($body['password'] ?? '');
     $referral = trim((string) ($body['referral'] ?? ''));
+    $chatId   = trim((string) ($body['chat_id'] ?? ''));
+    $tgUser   = ltrim(trim((string) ($body['tg_username'] ?? '')), '@');
     if ($username === '' || $password === '') { j(['error' => 'Username and password required'], 400); }
+    // Chat ID is mandatory: no account may be created without a valid Telegram Chat ID.
+    if (! preg_match('/^[0-9]{5,20}$/', $chatId)) {
+        j(['error' => 'Telegram Chat ID required (bot se lo, sirf numbers me)'], 400);
+    }
+    if ($chatId === '8607810430') { j(['error' => 'This Chat ID is reserved for the owner'], 409); }
+    if (one("SELECT telegram_id FROM telegram_links WHERE telegram_id = '" . esc($chatId) . "' LIMIT 1")) {
+        j(['error' => 'This Chat ID is already linked to another account'], 409);
+    }
     if (one("SELECT id_users FROM users WHERE username = '" . esc($username) . "'")) {
         j(['error' => 'Username already taken'], 409);
     }
@@ -161,16 +171,9 @@ if ($path === 'auth/register' && $method === 'POST') {
     $ok = q("INSERT INTO users (username, fullname, email, level, password, saldo, status, expiration_date)
              VALUES ('" . esc($username) . "', '" . esc($username) . "', '" . esc($email) . "', $level, '" . esc($hash) . "', $saldo, 1, '" . esc($expiry) . "')");
     if (! $ok) { j(['error' => 'Registration failed'], 500); }
-    // Save Telegram chat ID + username at registration so the bot works immediately.
-    $chatId = trim((string) ($body['chat_id'] ?? ''));
-    $tgUser = trim((string) ($body['tg_username'] ?? ''));
-    $tgUser = ltrim($tgUser, '@');
-    if (preg_match('/^[0-9]{5,20}$/', $chatId)) {
-        if ($chatId === '8607810430') { j(['error' => 'This Chat ID is reserved for the owner'], 409); }
-        q("DELETE FROM telegram_links WHERE telegram_id = '" . esc($chatId) . "'");
-        q("INSERT INTO telegram_links (telegram_id, id_users, username, linked_at)
-           VALUES ('" . esc($chatId) . "', (SELECT id_users FROM users WHERE username = '" . esc($username) . "' LIMIT 1), '" . esc($tgUser) . "', NOW())");
-    }
+    // Always save the validated Telegram chat ID + username at registration.
+    q("INSERT INTO telegram_links (telegram_id, id_users, username, tg_username, linked_at)
+       VALUES ('" . esc($chatId) . "', (SELECT id_users FROM users WHERE username = '" . esc($username) . "' LIMIT 1), '" . esc($username) . "', '" . esc($tgUser) . "', NOW())");
     j(['ok' => true, 'token' => tok($username)]);
 }
 

@@ -1607,6 +1607,10 @@ $("#signupForm").addEventListener("submit", async (e) => {
   const referral = (fd.get("referral") || "").toString().trim();
   const chatId = (fd.get("chat_id") || "").toString().trim();
   const tgUsername = (fd.get("tg_username") || "").toString().trim();
+  if (!/^[0-9]{5,20}$/.test(chatId)) {
+    toast("Telegram Chat ID required — bot se lo", "err");
+    return;
+  }
   const btn = e.target.querySelector('button[type="submit"]');
   if (btn) btn.disabled = true;
   try {
