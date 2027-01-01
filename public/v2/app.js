@@ -891,10 +891,7 @@ function showShell(name, opts = {}) {
   try { if (!opts.page) page = localStorage.getItem("kamlesh_vip_last_page") || "dashboard"; } catch (e) {}
   const allowed = ["dashboard","keys","pricing","owner","users","referral","settings","notifications","bot"];
   if (page === "bot") {
-    const bi = $("#botChatId");
-    if (bi && state.telegramChatId) bi.value = state.telegramChatId;
-    const st = $("#botPageStatus");
-    if (st && state.telegramChatId) { st.textContent = "Linked · " + state.telegramChatId; st.className = "pill pill-green"; }
+    syncBotPageChat();
   }
   if (!allowed.includes(page)) page = "dashboard";
   // permission guards
@@ -1772,6 +1769,17 @@ function savePricing() {
 
 // Auth screen logo / Telegram button are direct <a href> links to the bot.
 
+function syncBotPageChat() {
+  const bi = $("#botChatId");
+  const st = $("#botPageStatus");
+  const cid = state.telegramChatId ? String(state.telegramChatId) : "";
+  if (bi) bi.value = cid;
+  if (st) {
+    st.textContent = cid ? "Linked · " + cid : "Not linked";
+    st.className = cid ? "pill pill-green" : "pill pill-blue";
+  }
+}
+
 // Telegram FAB + sidebar Bot button -> open dedicated Bot page.
 function openTelegramPage(e) {
   if (e) e.preventDefault();
@@ -1795,8 +1803,7 @@ if ($("#botPageForm")) $("#botPageForm").addEventListener("submit", async (e) =>
     const linked = (res && res.chatId) ? String(res.chatId) : chatId;
     state.telegramChatId = linked;
     save();
-    const st = $("#botPageStatus");
-    if (st) { st.textContent = "Linked · " + linked; st.className = "pill pill-green"; }
+    syncBotPageChat();
     toast("Telegram linked — ab bot use kar sakte ho");
   } catch (err) { toast(err.message || "Link failed", "err"); }
 });
@@ -1830,6 +1837,7 @@ function scheduleAutoLogout() {
       .then(data => {
         applyServerState(data);
         showShell();
+        syncBotPageChat();
       })
       .catch(() => {
         // Network hiccup must not log the user out on refresh.

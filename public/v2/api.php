@@ -580,18 +580,22 @@ if ($path === 'bots/connect' && $method === 'POST') {
     j(['ok' => true, 'username' => $tgUser, 'webhook' => $webhook]);
 }
 
-// ---------------- telegram connect (old table, old flow) ----------------
+// ---------------- telegram connect (persist per logged-in user) ----------------
 if ($path === 'telegram/link' && $method === 'POST') {
     if (! isPanelBoss()) { j(['error' => 'Owner access required'], 403); }
     $chatId = trim((string) ($body['chatId'] ?? ''));
     if (! preg_match('/^[0-9]{5,20}$/', $chatId)) { j(['error' => 'Valid Chat ID required'], 400); }
-    // Owner Telegram Chat ID is fixed — never let another ID replace or remove it.
-    $ownerChat = '8607810430';
-    q("DELETE FROM telegram_links WHERE id_users = 4 AND telegram_id <> '$ownerChat'");
+    $u = tokenUser();
+    $row = one("SELECT id_users, username FROM users WHERE username = '" . esc((string) $u) . "' LIMIT 1");
+    if (! $row) { j(['error' => 'Login required'], 401); }
+    $uid = (int) $row['id_users'];
+    $uname = (string) $row['username'];
+    // One Telegram chat <-> one panel account; keep the exact Chat ID entered by this user.
+    q("DELETE FROM telegram_links WHERE telegram_id = '" . esc($chatId) . "' OR id_users = $uid");
     q("INSERT INTO telegram_links (telegram_id, id_users, username, tg_username, linked_at)
-       VALUES ('$ownerChat', 4, 'KAMLESH', 'KAMLESHMODZZ', NOW())
-       ON CONFLICT (telegram_id) DO UPDATE SET id_users = 4, username = 'KAMLESH', tg_username = 'KAMLESHMODZZ', linked_at = NOW()");
-    j(['ok' => true, 'chatId' => $ownerChat]);
+       VALUES ('" . esc($chatId) . "', $uid, '" . esc($uname) . "', '', NOW())
+       ON CONFLICT (telegram_id) DO UPDATE SET id_users = $uid, username = '" . esc($uname) . "', linked_at = NOW()");
+    j(['ok' => true, 'chatId' => $chatId]);
 }
 
 // ---------------- users ----------------
