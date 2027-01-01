@@ -1058,6 +1058,14 @@ class TelegramBot
                 $this->stats();
                 break;
 
+            case '/users':
+                if (! $this->isOwner()) {
+                    $this->reply('❌ Sirf owner kar sakta hai.');
+                    break;
+                }
+                $this->linkedUsersList();
+                break;
+
             case '/edit':
                 $this->editMenu();
                 break;
@@ -2023,6 +2031,59 @@ class TelegramBot
             . $this->divider . "\n"
             . "<code>" . $this->h($key->user_key) . '</code>'
         );
+    }
+
+    /**
+     * Owner-only: complete list of linked users with Telegram Chat ID + username.
+     */
+    private function linkedUsersList(): void
+    {
+        try {
+            $rows = $this->db->query(
+                "SELECT tl.telegram_id, tl.id_users, tl.username AS link_username, tl.tg_username,
+                        u.username AS panel_username
+                 FROM telegram_links tl
+                 LEFT JOIN users u ON u.id_users = tl.id_users
+                 ORDER BY COALESCE(tl.id_users, 0) ASC, tl.telegram_id ASC"
+            )->getResultArray();
+        } catch (\Throwable $e) {
+            $this->reply('❌ Users list load nahi ho saka: ' . $this->h($e->getMessage()));
+
+            return;
+        }
+
+        $total = count($rows);
+        if ($total === 0) {
+            $this->reply("👥 <b>ALL USERS (0)</b>\n━━━━━━━━━━━━━━━━━━━━\nKoi linked user nahi hai.");
+
+            return;
+        }
+
+        $header = '👥 <b>ALL USERS (' . $total . ')</b>' . "\n" . '━━━━━━━━━━━━━━━━━━━━';
+        $chunks = [];
+        $current = $header;
+        $no = 1;
+        foreach ($rows as $r) {
+            $chatId = (string) ($r['telegram_id'] ?? '');
+            $name   = (string) ($r['panel_username'] ?? '') ?: (string) ($r['link_username'] ?? '');
+            $handle = ltrim(trim((string) ($r['tg_username'] ?? '')), '@');
+            if ($name === '' && $handle === '') {
+                $name = 'User #' . (string) ($r['id_users'] ?? '?');
+            }
+            $line = "\n" . $no . '. <code>' . $this->h($chatId) . '</code> — <b>' . $this->h($name) . '</b>'
+                . ($handle !== '' ? ' (@' . $this->h($handle) . ')' : '');
+            if (strlen($current . $line) > 3800) {
+                $chunks[] = $current;
+                $current  = '👥 <b>ALL USERS (' . $total . ') — cont.</b>' . "\n" . '━━━━━━━━━━━━━━━━━━━━' . $line;
+            } else {
+                $current .= $line;
+            }
+            $no++;
+        }
+        $chunks[] = $current;
+        foreach ($chunks as $chunk) {
+            $this->reply($chunk);
+        }
     }
 
     private function stats(): void
