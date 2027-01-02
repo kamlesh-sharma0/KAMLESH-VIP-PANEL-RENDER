@@ -44,41 +44,6 @@ function kamleshmodzz_userinfo_intro_text(): string
         . 'owner: @' . kamleshmodzz_userinfo_h(kamleshmodzz_userinfo_owner_username());
 }
 
-// Returns true only the first time this user starts the bot (persisted in Neon).
-function kamleshmodzz_userinfo_first_time($userId): bool
-{
-    $uid = (int) $userId;
-    if ($uid <= 0) return false;
-    $url = getenv('DATABASE_URL');
-    if ($url === false || $url === '') $url = $_SERVER['DATABASE_URL'] ?? '';
-    $url = (string) $url;
-    if ($url !== '') {
-        try {
-            $p = parse_url($url);
-            $host = (string) ($p['host'] ?? '');
-            $port = (int) ($p['port'] ?? 5432);
-            $db = ltrim((string) ($p['path'] ?? '/neondb'), '/');
-            if ($host !== '') {
-                $dsn = 'pgsql:host=' . $host . ';port=' . $port . ';dbname=' . $db . ';sslmode=require';
-                $pdo = new PDO($dsn, urldecode((string) ($p['user'] ?? '')), urldecode((string) ($p['pass'] ?? '')), [
-                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                    PDO::ATTR_TIMEOUT => 5,
-                ]);
-                $pdo->exec('CREATE TABLE IF NOT EXISTS userinfo_seen (user_id BIGINT PRIMARY KEY, first_seen TIMESTAMPTZ NOT NULL DEFAULT now())');
-                $st = $pdo->prepare('INSERT INTO userinfo_seen (user_id) VALUES (?) ON CONFLICT (user_id) DO NOTHING RETURNING user_id');
-                $st->execute([$uid]);
-                return $st->fetchColumn() !== false;
-            }
-        } catch (Throwable $e) {
-            error_log('KAMLESHMODZZ first-time DB error: ' . $e->getMessage());
-        }
-    }
-    $file = sys_get_temp_dir() . '/kamleshmodzz_userinfo_seen_' . $uid . '.txt';
-    if (is_file($file)) return false;
-    @file_put_contents($file, '1');
-    return true;
-}
-
 function kamleshmodzz_userinfo_h($v): string
 {
     return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -140,15 +105,10 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
     $m = $u['message'] ?? null;
     if (!is_array($m) || empty($m['from']['id']) || !empty($m['from']['is_bot'])) return;
 
-    // @userinfobot: ignore repeated updates for the same (sender, target) pair.
+    // Ignore only Telegram retries of the same update_id; every real message replies.
     $cacheFile = sys_get_temp_dir() . '/kamleshmodzz_userinfo_last.txt';
-    $lastFrom = 0;
-    $lastTarget = 0;
-    if (is_file($cacheFile)) {
-        $parts = explode(':', (string) @file_get_contents($cacheFile));
-        $lastFrom = (int) ($parts[0] ?? 0);
-        $lastTarget = (int) ($parts[1] ?? 0);
-    }
+    $updateId = (int) ($u['update_id'] ?? 0);
+    if ($updateId > 0 && (int) @file_get_contents($cacheFile) === $updateId) return;
 
     $user = $m['forward_from'] ?? null;
     $channel = null;
@@ -173,16 +133,13 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
     }
 
     $lines = [];
-    $targetId = 0;
     if (is_array($user)) {
-        $targetId = (int) ($user['id'] ?? 0);
         if (!empty($user['username'])) $lines[] = '@' . kamleshmodzz_userinfo_h($user['username']);
         $lines[] = 'Id: <code>' . kamleshmodzz_userinfo_h($user['id'] ?? '') . '</code>';
         $lines[] = 'First: ' . kamleshmodzz_userinfo_h($user['first_name'] ?? '');
         if (!empty($user['last_name'])) $lines[] = 'Last: ' . kamleshmodzz_userinfo_h($user['last_name']);
         if (!empty($user['language_code'])) $lines[] = 'Lang: ' . kamleshmodzz_userinfo_h($user['language_code']);
     } elseif (is_array($channel)) {
-        $targetId = (int) ($channel['id'] ?? 0);
         if (!empty($channel['username'])) $lines[] = '@' . kamleshmodzz_userinfo_h($channel['username']);
         $lines[] = 'Id: <code>' . kamleshmodzz_userinfo_h($channel['id'] ?? '') . '</code>';
         if (!empty($channel['title'])) $lines[] = 'Title: ' . kamleshmodzz_userinfo_h($channel['title']);
@@ -191,13 +148,12 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
         }
     }
     if (!$lines) return;
-    if ((int) $m['from']['id'] === $lastFrom && $targetId === $lastTarget) return;
-    @file_put_contents($cacheFile, (int) $m['from']['id'] . ':' . $targetId);
+    if ($updateId > 0) @file_put_contents($cacheFile, (string) $updateId);
 
     $text = trim((string) ($m['text'] ?? ''));
     $cmd = strtolower(explode(' ', $text)[0]);
     $cmd = explode('@', $cmd)[0];
-    if ($cmd === '/start' && kamleshmodzz_userinfo_first_time($m['from']['id'])) {
+    if ($cmd === '/start') {
         kamleshmodzz_userinfo_send($token, $m['from']['id'], kamleshmodzz_userinfo_intro_text());
     }
     kamleshmodzz_userinfo_send($token, $m['from']['id'], implode("\n", $lines));
