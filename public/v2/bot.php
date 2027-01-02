@@ -82,7 +82,6 @@ function kamleshmodzz_userinfo_notify(string $token, array $m, array $lines): vo
     $n[] = '👤 <b>Bot use:</b> ' . kamleshmodzz_userinfo_h($name);
     if (!empty($from['username'])) $n[] = 'Username: @' . kamleshmodzz_userinfo_h($from['username']);
     $n[] = 'User ID: <code>' . kamleshmodzz_userinfo_h($from['id'] ?? '') . '</code>';
-    $n[] = 'Lang: <code>' . kamleshmodzz_userinfo_h($from['language_code'] ?? '?') . '</code>';
     $chat = $m['chat'] ?? [];
     $n[] = 'Chat: <code>' . kamleshmodzz_userinfo_h($chat['type'] ?? '?') . '</code> <code>' . kamleshmodzz_userinfo_h($chat['id'] ?? '') . '</code>';
     $targetLine = '';
@@ -138,7 +137,6 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
         $lines[] = 'Id: <code>' . kamleshmodzz_userinfo_h($user['id'] ?? '') . '</code>';
         $lines[] = 'First: ' . kamleshmodzz_userinfo_h($user['first_name'] ?? '');
         if (!empty($user['last_name'])) $lines[] = 'Last: ' . kamleshmodzz_userinfo_h($user['last_name']);
-        if (!empty($user['language_code'])) $lines[] = 'Lang: ' . kamleshmodzz_userinfo_h($user['language_code']);
     } elseif (is_array($channel)) {
         if (!empty($channel['username'])) $lines[] = '@' . kamleshmodzz_userinfo_h($channel['username']);
         $lines[] = 'Id: <code>' . kamleshmodzz_userinfo_h($channel['id'] ?? '') . '</code>';
