@@ -7,11 +7,10 @@
 declare(strict_types=1);
 date_default_timezone_set('UTC');
 
-// ==================== KAMLESHMODZZ ALL-ID USERINFO BOT ====================
-// Webhook: /v2/bot.php?userinfo=1
-// Env: USERINFO_BOT_TOKEN (Telegram Bot API token)
-// Extracts every ID visible in an update: user, chat, channel, forwarded
-// origin, anonymous sender_chat, replies, service/chat-member events.
+// ==================== KAMLESHMODZZ USERINFO BOT (@userinfobot clone) ====================
+// Webhook: /v2/bot.php?userinfo=1  |  Env: USERINFO_BOT_TOKEN
+// Exact @userinfobot behaviour: only update.message, plain-text ID reply to
+// message.from.id. No commands, no extra features.
 function kamleshmodzz_userinfo_token(): string
 {
     $v = getenv('USERINFO_BOT_TOKEN');
@@ -19,169 +18,44 @@ function kamleshmodzz_userinfo_token(): string
     return trim((string) $v);
 }
 
-function kamleshmodzz_userinfo_api(string $token, string $method, array $payload = []): array
+function kamleshmodzz_userinfo_send(string $token, $chatId, string $text): void
 {
-    $ch = curl_init('https://api.telegram.org/bot' . $token . '/' . $method);
+    if (!$chatId || $text === '') return;
+    $ch = curl_init('https://api.telegram.org/bot' . $token . '/sendMessage');
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        CURLOPT_POSTFIELDS => json_encode([
+            'chat_id' => $chatId,
+            'text' => $text,
+            'disable_web_page_preview' => true,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         CURLOPT_TIMEOUT => 8,
         CURLOPT_CONNECTTIMEOUT => 4,
     ]);
-    $raw = curl_exec($ch);
+    @curl_exec($ch);
     curl_close($ch);
-    $data = is_string($raw) ? json_decode($raw, true) : null;
-    return is_array($data) ? $data : [];
 }
 
-function kamleshmodzz_userinfo_h($v): string
+function kamleshmodzz_userinfo_handle(array $u, string $token): void
 {
-    return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-}
+    $m = $u['message'] ?? null;
+    if (!is_array($m) || empty($m['from']['id']) || !empty($m['from']['is_bot'])) return;
 
-function kamleshmodzz_userinfo_user(array $u): string
-{
-    $out = [];
-    $out[] = 'ID: <code>' . kamleshmodzz_userinfo_h($u['id'] ?? '?') . '</code>';
-    $name = trim(($u['first_name'] ?? '') . ' ' . ($u['last_name'] ?? ''));
-    if ($name !== '') $out[] = 'Name: ' . kamleshmodzz_userinfo_h($name);
-    if (!empty($u['username'])) $out[] = 'Username: @' . kamleshmodzz_userinfo_h($u['username']);
-    $flags = [];
-    if (!empty($u['is_bot'])) $flags[] = 'BOT';
-    if (!empty($u['is_premium'])) $flags[] = 'PREMIUM';
-    if (isset($u['language_code'])) $flags[] = 'lang=' . $u['language_code'];
-    if ($flags) $out[] = 'Info: ' . kamleshmodzz_userinfo_h(implode(' · ', $flags));
-    return implode("\n", $out);
-}
-
-function kamleshmodzz_userinfo_chat(array $c): string
-{
-    $out = ['Chat ID: <code>' . kamleshmodzz_userinfo_h($c['id'] ?? '?') . '</code>'];
-    $out[] = 'Type: <code>' . kamleshmodzz_userinfo_h($c['type'] ?? '?') . '</code>';
-    if (!empty($c['title'])) $out[] = 'Title: ' . kamleshmodzz_userinfo_h($c['title']);
-    if (!empty($c['username'])) $out[] = 'Username: @' . kamleshmodzz_userinfo_h($c['username']);
-    if (isset($c['member_count'])) $out[] = 'Members: ' . kamleshmodzz_userinfo_h($c['member_count']);
-    return implode("\n", $out);
-}
-
-function kamleshmodzz_userinfo_origin(array $o): string
-{
-    $type = (string) ($o['type'] ?? 'unknown');
-    $lines = ['Forward origin: <code>' . kamleshmodzz_userinfo_h($type) . '</code>'];
-    $walk = function ($node, string $prefix = '') use (&$walk, &$lines): void {
-        if (!is_array($node)) return;
-        foreach ($node as $k => $v) {
-            if (is_array($v)) {
-                $walk($v, $prefix . $k . '.');
-                continue;
-            }
-            if ($k === 'id' || $k === 'message_id' || $k === 'channel_post_message_id'
-                || $k === 'user_id' || $k === 'sender_user_id' || $k === 'sender_name' || $k === 'username') {
-                $lines[] = '  ' . $prefix . $k . ': <code>' . kamleshmodzz_userinfo_h($v) . '</code>';
-            }
-        }
-    };
-    $walk($o);
-    return implode("\n", $lines);
-}
-
-function kamleshmodzz_userinfo_message(array $m, int $depth = 0): string
-{
-    $blocks = [];
-    if (!empty($m['chat'])) $blocks[] = "📌 CHAT\n" . kamleshmodzz_userinfo_chat($m['chat']);
-    if (!empty($m['from'])) $blocks[] = "👤 FROM USER\n" . kamleshmodzz_userinfo_user($m['from']);
-    if (!empty($m['sender_chat'])) $blocks[] = "📣 SENDER CHAT (anonymous admin / channel)\n" . kamleshmodzz_userinfo_chat($m['sender_chat']);
-    if (!empty($m['forward_from'])) $blocks[] = "↪️ FORWARDED FROM USER\n" . kamleshmodzz_userinfo_user($m['forward_from']);
-    if (!empty($m['forward_from_chat'])) {
-        $f = "↪️ FORWARDED FROM CHANNEL\n" . kamleshmodzz_userinfo_chat($m['forward_from_chat']);
-        if (isset($m['forward_from_message_id'])) $f .= "\nOriginal message ID: <code>" . kamleshmodzz_userinfo_h($m['forward_from_message_id']) . '</code>';
-        if (!empty($m['forward_from_sender_name'])) $f .= "\nSender name: " . kamleshmodzz_userinfo_h($m['forward_from_sender_name']);
-        $blocks[] = $f;
+    // @userinfobot: ignore repeated updates for the same (sender, target) pair.
+    $cacheFile = sys_get_temp_dir() . '/kamleshmodzz_userinfo_last.txt';
+    $lastFrom = 0;
+    $lastTarget = 0;
+    if (is_file($cacheFile)) {
+        $parts = explode(':', (string) @file_get_contents($cacheFile));
+        $lastFrom = (int) ($parts[0] ?? 0);
+        $lastTarget = (int) ($parts[1] ?? 0);
     }
-    if (!empty($m['forward_sender_name'])) $blocks[] = '↪️ Forward sender name: ' . kamleshmodzz_userinfo_h($m['forward_sender_name']);
-    if (!empty($m['forward_origin'])) $blocks[] = "↪️ " . kamleshmodzz_userinfo_origin($m['forward_origin']);
-    if (!empty($m['via_bot'])) $blocks[] = "🤖 VIA BOT\n" . kamleshmodzz_userinfo_user($m['via_bot']);
-    if (!empty($m['left_chat_member'])) $blocks[] = "🚪 LEFT CHAT MEMBER\n" . kamleshmodzz_userinfo_user($m['left_chat_member']);
-    if (!empty($m['new_chat_members']) && is_array($m['new_chat_members'])) {
-        foreach ($m['new_chat_members'] as $nu) {
-            if (is_array($nu)) $blocks[] = "➕ NEW CHAT MEMBER\n" . kamleshmodzz_userinfo_user($nu);
-        }
-    }
-    if (isset($m['message_id'])) $blocks[] = 'Message ID: <code>' . kamleshmodzz_userinfo_h($m['message_id']) . '</code>';
-    if ($depth < 2 && !empty($m['reply_to_message']) && is_array($m['reply_to_message'])) {
-        $blocks[] = "💬 REPLIED TO\n" . kamleshmodzz_userinfo_message($m['reply_to_message'], $depth + 1);
-    }
-    return implode("\n\n", $blocks);
-}
 
-function kamleshmodzz_userinfo_extract(array $u): string
-{
-    $lines = [];
-    $events = [
-        'message' => '💬 MESSAGE', 'edited_message' => '✏️ EDITED MESSAGE',
-        'channel_post' => '📢 CHANNEL POST', 'edited_channel_post' => '✏️ EDITED CHANNEL POST',
-        'my_chat_member' => '🛠 BOT CHAT MEMBER', 'chat_member' => '👥 CHAT MEMBER',
-    ];
-    foreach ($events as $key => $label) {
-        if (empty($u[$key]) || !is_array($u[$key])) continue;
-        $data = $u[$key];
-        $lines[] = $label;
-        if (isset($data['old_chat_member']['status'], $data['new_chat_member']['status'])) {
-            $lines[] = 'Status: <code>' . kamleshmodzz_userinfo_h($data['old_chat_member']['status']) . '</code> → <code>' . kamleshmodzz_userinfo_h($data['new_chat_member']['status']) . '</code>';
-            if (!empty($data['old_chat_member']['user'])) $lines[] = "OLD MEMBER USER\n" . kamleshmodzz_userinfo_user($data['old_chat_member']['user']);
-            if (!empty($data['new_chat_member']['user'])) $lines[] = "NEW MEMBER USER\n" . kamleshmodzz_userinfo_user($data['new_chat_member']['user']);
-        }
-        $msgLike = (isset($data['message']) && is_array($data['message'])) ? $data['message'] : $data;
-        $body = kamleshmodzz_userinfo_message($msgLike, 0);
-        if ($body !== '') $lines[] = $body;
-    }
-    if (!empty($u['callback_query']) && is_array($u['callback_query'])) {
-        $cq = $u['callback_query'];
-        $lines[] = "🔘 CALLBACK QUERY";
-        if (!empty($cq['from'])) $lines[] = "👤 FROM USER\n" . kamleshmodzz_userinfo_user($cq['from']);
-        if (!empty($cq['message'])) $lines[] = kamleshmodzz_userinfo_message($cq['message']);
-        if (!empty($cq['inline_message_id'])) $lines[] = 'Inline message ID: <code>' . kamleshmodzz_userinfo_h($cq['inline_message_id']) . '</code>';
-        if (isset($cq['id'])) $lines[] = 'Callback ID: <code>' . kamleshmodzz_userinfo_h($cq['id']) . '</code>';
-    }
-    if (!empty($u['inline_query']) && is_array($u['inline_query'])) {
-        $iq = $u['inline_query'];
-        $lines[] = "⌨️ INLINE QUERY";
-        if (!empty($iq['from'])) $lines[] = "👤 FROM USER\n" . kamleshmodzz_userinfo_user($iq['from']);
-        if (isset($iq['id'])) $lines[] = 'Inline query ID: <code>' . kamleshmodzz_userinfo_h($iq['id']) . '</code>';
-    }
-    if (!empty($u['chosen_inline_result']) && is_array($u['chosen_inline_result'])) {
-        $ci = $u['chosen_inline_result'];
-        $lines[] = "✅ CHOSEN INLINE RESULT";
-        if (!empty($ci['from'])) $lines[] = "👤 FROM USER\n" . kamleshmodzz_userinfo_user($ci['from']);
-        if (isset($ci['inline_message_id'])) $lines[] = 'Inline message ID: <code>' . kamleshmodzz_userinfo_h($ci['inline_message_id']) . '</code>';
-    }
-    return implode("\n\n", $lines);
-}
-
-function kamleshmodzz_userinfo_send(string $token, $chatId, string $text, $replyTo = null, bool $plain = false): void
-{
-    if (!$chatId) return;
-    $payload = [
-        'chat_id' => $chatId,
-        'text' => $text,
-        'disable_web_page_preview' => true,
-    ];
-    if (!$plain) $payload['parse_mode'] = 'HTML';
-    if ($replyTo) $payload['reply_to_message_id'] = $replyTo;
-    @kamleshmodzz_userinfo_api($token, 'sendMessage', $payload);
-}
-
-// Classic @userinfobot style: show @username, Id, First, Last, Lang for a user
-// or @username, Id, Title, t.me link for a channel. Handles both legacy
-// forward_from_chat and Bot API 7.x forward_origin.
-function kamleshmodzz_userinfo_classic(array $m): string
-{
     $user = $m['forward_from'] ?? null;
     $channel = null;
     $channelMsgId = 0;
-    $hiddenName = null;
     $origin = $m['forward_origin'] ?? null;
 
     if (!is_array($user) && is_array($origin)) {
@@ -190,173 +64,40 @@ function kamleshmodzz_userinfo_classic(array $m): string
         elseif ($t === 'channel') {
             $channel = $origin['chat'] ?? null;
             $channelMsgId = (int) ($origin['channel_post_message_id'] ?? 0);
-        } elseif ($t === 'hidden') $hiddenName = $origin['sender_name'] ?? null;
-        elseif ($t === 'chat' || $t === 'giveaway' || $t === 'giveaway_winners') {
-            $channel = $origin['chat'] ?? ($origin['sender_chat'] ?? null);
         }
     }
-    if (!is_array($user) && !is_array($channel) && $hiddenName === null) {
+    if (!is_array($user) && !is_array($channel)) {
         if (!empty($m['forward_from_chat']) && is_array($m['forward_from_chat'])) {
             $channel = $m['forward_from_chat'];
             $channelMsgId = (int) ($m['forward_from_message_id'] ?? 0);
-        } elseif (!empty($m['sender_chat']) && is_array($m['sender_chat'])) {
-            $channel = $m['sender_chat'];
         } else {
-            $user = $m['from'] ?? null;
+            $user = $m['from'];
         }
     }
 
     $lines = [];
+    $targetId = 0;
     if (is_array($user)) {
+        $targetId = (int) ($user['id'] ?? 0);
         if (!empty($user['username'])) $lines[] = '@' . $user['username'];
-        $lines[] = 'Id: ' . ($user['id'] ?? '?');
+        $lines[] = 'Id: ' . ($user['id'] ?? '');
         $lines[] = 'First: ' . ($user['first_name'] ?? '');
         if (!empty($user['last_name'])) $lines[] = 'Last: ' . $user['last_name'];
         if (!empty($user['language_code'])) $lines[] = 'Lang: ' . $user['language_code'];
     } elseif (is_array($channel)) {
+        $targetId = (int) ($channel['id'] ?? 0);
         if (!empty($channel['username'])) $lines[] = '@' . $channel['username'];
-        $lines[] = 'Id: ' . ($channel['id'] ?? '?');
+        $lines[] = 'Id: ' . ($channel['id'] ?? '');
         if (!empty($channel['title'])) $lines[] = 'Title: ' . $channel['title'];
         if (!empty($channel['username']) && $channelMsgId > 0) {
             $lines[] = 'https://t.me/' . $channel['username'] . '/' . $channelMsgId;
         }
-    } elseif ($hiddenName !== null) {
-        $lines[] = 'Sender: ' . $hiddenName;
-        $lines[] = 'Id: hidden (forwarded messages are hidden)';
-    } else {
-        return '';
     }
-    return implode("\n", $lines);
-}
+    if (!$lines) return;
+    if ((int) $m['from']['id'] === $lastFrom && $targetId === $lastTarget) return;
+    @file_put_contents($cacheFile, (int) $m['from']['id'] . ':' . $targetId);
 
-function kamleshmodzz_userinfo_getchat(string $token, string $target): string
-{
-    $res = kamleshmodzz_userinfo_api($token, 'getChat', ['chat_id' => $target]);
-    if (empty($res['ok']) || empty($res['result'])) {
-        return '❌ getChat failed: ' . kamleshmodzz_userinfo_h($res['description'] ?? 'unknown error');
-    }
-    $c = $res['result'];
-    $lines = ['🏷 CHAT / CHANNEL INFO', kamleshmodzz_userinfo_chat($c)];
-    foreach (['description' => 'Description', 'invite_link' => 'Invite link', 'business_message' => 'Business msg'] as $k => $label) {
-        if (!empty($c[$k])) $lines[] = $label . ': ' . kamleshmodzz_userinfo_h($c[$k]);
-    }
-    if (!empty($c['pinned_message']['message_id'])) $lines[] = 'Pinned message ID: <code>' . kamleshmodzz_userinfo_h($c['pinned_message']['message_id']) . '</code>';
-    return implode("\n", $lines);
-}
-
-function kamleshmodzz_userinfo_handle(array $u, string $token): void
-{
-    $raw = file_get_contents('php://input');
-    $updateId = $u['update_id'] ?? 0;
-
-    if (!empty($u['callback_query']) && is_array($u['callback_query'])) {
-        @kamleshmodzz_userinfo_api($token, 'answerCallbackQuery', ['callback_query_id' => $u['callback_query']['id'] ?? '']);
-    }
-
-    $main = $u['message'] ?? $u['edited_message'] ?? $u['channel_post'] ?? $u['edited_channel_post'] ?? $u['my_chat_member'] ?? $u['chat_member'] ?? [];
-    $chat = $main['chat'] ?? ($u['callback_query']['message']['chat'] ?? []);
-    $from = $main['from'] ?? ($u['callback_query']['from'] ?? ($u['inline_query']['from'] ?? []));
-    $chatId = $chat['id'] ?? null;
-    $userId = $from['id'] ?? null;
-    $replyTo = $main['message_id'] ?? null;
-    $text = trim((string) ($main['text'] ?? ($u['callback_query']['data'] ?? '')));
-    $cmd = strtolower(explode(' ', $text)[0]);
-    $cmd = explode('@', $cmd)[0];
-
-    // Bot added/promoted in a channel or group -> immediately show the chat ID there.
-    if (!empty($u['my_chat_member']) && is_array($u['my_chat_member'])) {
-        $newStatus = $u['my_chat_member']['new_chat_member']['status'] ?? '';
-        if (in_array($newStatus, ['administrator', 'member', 'creator'], true) && $chatId) {
-            kamleshmodzz_userinfo_send($token, $chatId,
-                "✅ <b>Bot connected!</b>\n" . kamleshmodzz_userinfo_chat($chat)
-                . "\n\nChannel ID: <code>" . kamleshmodzz_userinfo_h($chatId) . '</code>');
-        }
-    }
-
-    // /start behaves exactly like @userinfobot: just show your own ID.
-    if ($cmd === '/start') {
-        $classic = kamleshmodzz_userinfo_classic($main);
-        if ($classic !== '') kamleshmodzz_userinfo_send($token, $userId ?: $chatId, $classic, null, true);
-        return;
-    }
-    if ($cmd === '/help') {
-        $help = "🤖 <b>KAMLESHMODZZ — User Info Bot</b> (like @userinfobot)\n\n"
-            . "Koi bhi message ya post <b>Forward</b> karo → us user/channel ka ID aa jayega.\n\n"
-            . "<b>Commands:</b>\n"
-            . "/start — apna ID\n"
-            . "/all — saare IDs (chat, forward, reply, origin)\n"
-            . "/chat — current chat/channel ki full info\n"
-            . "/channel &lt;@username ya -100id&gt; — kisi bhi channel ka ID\n"
-            . "/raw — poora raw update JSON\n"
-            . "/me — bot ka own ID\n\n"
-            . "Channel ID nikalne ke liye bot ko channel me Administrator banao ya koi post forward karo (<code>-100...</code>).";
-        kamleshmodzz_userinfo_send($token, $userId ?: $chatId, $help);
-        return;
-    }
-    if ($cmd === '/me') {
-        $me = kamleshmodzz_userinfo_api($token, 'getMe', []);
-        $r = $me['result'] ?? [];
-        kamleshmodzz_userinfo_send($token, $userId ?: $chatId,
-            "🤖 <b>BOT ID</b>\n" . kamleshmodzz_userinfo_user($r));
-        return;
-    }
-    if ($cmd === '/chat') {
-        if (!$chatId) return;
-        kamleshmodzz_userinfo_send($token, $chatId, kamleshmodzz_userinfo_getchat($token, (string) $chatId), $replyTo);
-        return;
-    }
-    if ($cmd === '/channel') {
-        $target = trim(substr($text, strlen('/channel')));
-        if ($target === '') {
-            kamleshmodzz_userinfo_send($token, $userId ?: $chatId, 'Usage: <code>/channel @username</code> ya <code>/channel -1001234567890</code>');
-            return;
-        }
-        kamleshmodzz_userinfo_send($token, $userId ?: $chatId, kamleshmodzz_userinfo_getchat($token, $target));
-        return;
-    }
-    if ($cmd === '/raw') {
-        $pretty = is_string($raw) ? json_encode(json_decode($raw, true), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '';
-        $pretty = (string) $pretty;
-        if (function_exists('mb_substr')) $pretty = mb_substr($pretty, 0, 3500);
-        else $pretty = substr($pretty, 0, 3500);
-        kamleshmodzz_userinfo_send($token, $userId ?: $chatId,
-            "🧾 <b>RAW UPDATE (IDs highlighted)</b>\n<pre>" . kamleshmodzz_userinfo_h($pretty) . '</pre>');
-        return;
-    }
-    // Ignore messages from bots to avoid feedback loops.
-    if (!empty($from['is_bot'])) return;
-
-    // In a channel, /id or /all prints the channel's own ID right there.
-    if (!empty($u['channel_post']) && $chatId && in_array($cmd, ['/id', '/all'], true)) {
-        kamleshmodzz_userinfo_send($token, $chatId, kamleshmodzz_userinfo_chat($chat));
-        return;
-    }
-
-    // Default = exact @userinfobot behaviour: DM the sender with the ID of
-    // the forwarded user/channel, or their own ID if nothing was forwarded.
-    if ($cmd !== '/all') {
-        $classic = kamleshmodzz_userinfo_classic($main);
-        if ($classic !== '' && $userId) {
-            kamleshmodzz_userinfo_send($token, $userId, $classic, null, true);
-        }
-        return;
-    }
-
-    $info = kamleshmodzz_userinfo_extract($u);
-    if ($info === '') return;
-    $msg = "🆔 <b>SAB IDs — KAMLESHMODZZ</b>\n\n" . $info
-        . "\n\n<code>update_id: " . kamleshmodzz_userinfo_h($updateId) . '</code>';
-
-    // Reply in the same chat (works for private, group, and channel where bot is admin).
-    if ($chatId && ($chat['type'] ?? '') !== 'channel') {
-        kamleshmodzz_userinfo_send($token, $chatId, $msg, $replyTo);
-    } elseif ($chatId && ($chat['type'] ?? '') === 'channel') {
-        kamleshmodzz_userinfo_send($token, $chatId, $msg);
-    }
-    // Also DM the sender when the message came from a group/channel.
-    if ($userId && $chatId && (string) $userId !== (string) $chatId && ($chat['type'] ?? '') !== 'private') {
-        kamleshmodzz_userinfo_send($token, $userId, $msg);
-    }
+    kamleshmodzz_userinfo_send($token, $m['from']['id'], implode("\n", $lines));
 }
 
 function kamleshmodzz_userinfo_entry(): void
@@ -371,14 +112,12 @@ function kamleshmodzz_userinfo_entry(): void
     }
     $raw = file_get_contents('php://input');
     $u = is_string($raw) ? json_decode($raw, true) : null;
-    if (!is_array($u)) {
-        echo json_encode(['ok' => true, 'note' => 'KAMLESHMODZZ All-ID UserInfo Bot endpoint']);
-        exit;
-    }
-    try {
-        kamleshmodzz_userinfo_handle($u, $token);
-    } catch (Throwable $e) {
-        error_log('KAMLESHMODZZ userinfo bot error: ' . $e->getMessage());
+    if (is_array($u)) {
+        try {
+            kamleshmodzz_userinfo_handle($u, $token);
+        } catch (Throwable $e) {
+            error_log('KAMLESHMODZZ userinfo bot error: ' . $e->getMessage());
+        }
     }
     echo json_encode(['ok' => true]);
     exit;
@@ -387,7 +126,7 @@ function kamleshmodzz_userinfo_entry(): void
 if (($_GET['userinfo'] ?? '') === '1') {
     kamleshmodzz_userinfo_entry();
 }
-// ==================== END KAMLESHMODZZ ALL-ID USERINFO BOT ====================
+// ==================== END KAMLESHMODZZ USERINFO BOT ====================
 
 function kvl_env(string $key, string $default = ''): string
 {
