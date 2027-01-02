@@ -36,12 +36,52 @@ function kamleshmodzz_userinfo_owner_username(): string
 
 function kamleshmodzz_userinfo_intro_text(): string
 {
-    return "ye bot id nikalne ke liye hai\n\n"
-        . "apna id dekhna hai to /start dabao\n"
-        . "kisi aur ka id chahiye to uski message yahan forward kar do\n"
-        . "channel ka id chahiye to uska koi post forward kar do, -100 se shuru hoga\n"
-        . "group me forward kiya to bhi id tumhe yahin private me aati hai\n\n"
-        . 'owner: @' . kamleshmodzz_userinfo_h(kamleshmodzz_userinfo_owner_username());
+    return "✨ WELCOME TO TELEGRAM ID FINDER BOT ✨\n\n"
+        . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        . "🚀 GET ANY TELEGRAM CHAT ID INSTANTLY\n"
+        . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        . "This bot allows you to easily find the Telegram ID of any user, group, channel, or bot.\n\n"
+        . "📌 HOW TO USE\n\n"
+        . "👤 Your Personal ID\n"
+        . "• Send \" /start \" or any message to the bot to get your Telegram ID.\n\n"
+        . "🔍 Find Any User's ID\n"
+        . "• Forward their message to this bot.\n"
+        . "• Or simply send their Telegram username.\n\n"
+        . "📢 Find Channel ID\n"
+        . "• Forward any post from the channel to this bot.\n\n"
+        . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        . "⚡ FAST • SIMPLE • EASY TO USE\n"
+        . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        . '👑 BOT OWNER: @' . kamleshmodzz_userinfo_h(kamleshmodzz_userinfo_owner_username()) . "\n\n";
+}
+
+function kamleshmodzz_userinfo_api(string $token, string $method, array $payload = []): array
+{
+    $ch = curl_init('https://api.telegram.org/bot' . $token . '/' . $method);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        CURLOPT_TIMEOUT => 8,
+        CURLOPT_CONNECTTIMEOUT => 4,
+    ]);
+    $raw = curl_exec($ch);
+    curl_close($ch);
+    $data = is_string($raw) ? json_decode($raw, true) : null;
+    return is_array($data) ? $data : [];
+}
+
+function kamleshmodzz_userinfo_format_chat(array $c): array
+{
+    $lines = [];
+    if (!empty($c['username'])) $lines[] = '@' . kamleshmodzz_userinfo_h($c['username']);
+    $lines[] = 'Id: <code>' . kamleshmodzz_userinfo_h($c['id'] ?? '') . '</code>';
+    if (!empty($c['title'])) $lines[] = 'Title: ' . kamleshmodzz_userinfo_h($c['title']);
+    if (!empty($c['first_name'])) $lines[] = 'First: ' . kamleshmodzz_userinfo_h($c['first_name']);
+    if (!empty($c['last_name'])) $lines[] = 'Last: ' . kamleshmodzz_userinfo_h($c['last_name']);
+    if (!empty($c['type'])) $lines[] = 'Type: ' . kamleshmodzz_userinfo_h($c['type']);
+    return $lines;
 }
 
 function kamleshmodzz_userinfo_h($v): string
@@ -109,9 +149,27 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
     $updateId = (int) ($u['update_id'] ?? 0);
     if ($updateId > 0 && (int) @file_get_contents($cacheFile) === $updateId) return;
 
+    $text = trim((string) ($m['text'] ?? ''));
+    $cmd = strtolower(explode(' ', $text)[0]);
+    $cmd = explode('@', $cmd)[0];
+
+    // Username lookup via getChat: public channel/group/bot/user by @username or t.me link.
+    $lookupTarget = '';
+    $explicitLookup = false;
+    if (preg_match('/^(https?:\/\/)?(www\.)?t\.me\/([A-Za-z0-9_]{5,32})(?:\/\d+)?\/?$/i', $text, $mm)) {
+        $lookupTarget = $mm[3];
+        $explicitLookup = true;
+    } elseif (preg_match('/^@([A-Za-z0-9_]{5,32})$/', $text, $mm)) {
+        $lookupTarget = $mm[1];
+        $explicitLookup = true;
+    } elseif (preg_match('/^[A-Za-z0-9_]{5,32}$/', $text)) {
+        $lookupTarget = $text;
+    }
+
     $user = $m['forward_from'] ?? null;
     $channel = null;
     $channelMsgId = 0;
+    $hiddenName = null;
     $origin = $m['forward_origin'] ?? null;
 
     if (!is_array($user) && is_array($origin)) {
@@ -120,9 +178,11 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
         elseif ($t === 'channel') {
             $channel = $origin['chat'] ?? null;
             $channelMsgId = (int) ($origin['channel_post_message_id'] ?? 0);
+        } elseif ($t === 'hidden') {
+            $hiddenName = $origin['sender_name'] ?? null;
         }
     }
-    if (!is_array($user) && !is_array($channel)) {
+    if (!is_array($user) && !is_array($channel) && $hiddenName === null) {
         if (!empty($m['forward_from_chat']) && is_array($m['forward_from_chat'])) {
             $channel = $m['forward_from_chat'];
             $channelMsgId = (int) ($m['forward_from_message_id'] ?? 0);
@@ -132,25 +192,33 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
     }
 
     $lines = [];
-    if (is_array($user)) {
+    if ($lookupTarget !== '' && $cmd !== '/start') {
+        $res = kamleshmodzz_userinfo_api($token, 'getChat', ['chat_id' => '@' . $lookupTarget]);
+        if (!empty($res['ok']) && is_array($res['result'])) {
+            $lines = kamleshmodzz_userinfo_format_chat($res['result']);
+        } elseif ($explicitLookup) {
+            $lines = ['Id nahi mila: @' . kamleshmodzz_userinfo_h($lookupTarget) . ' — uska message yahan forward kar do'];
+        }
+    }
+    if (!$lines && is_array($user)) {
         if (!empty($user['username'])) $lines[] = '@' . kamleshmodzz_userinfo_h($user['username']);
         $lines[] = 'Id: <code>' . kamleshmodzz_userinfo_h($user['id'] ?? '') . '</code>';
         $lines[] = 'First: ' . kamleshmodzz_userinfo_h($user['first_name'] ?? '');
         if (!empty($user['last_name'])) $lines[] = 'Last: ' . kamleshmodzz_userinfo_h($user['last_name']);
-    } elseif (is_array($channel)) {
+    } elseif (!$lines && is_array($channel)) {
         if (!empty($channel['username'])) $lines[] = '@' . kamleshmodzz_userinfo_h($channel['username']);
         $lines[] = 'Id: <code>' . kamleshmodzz_userinfo_h($channel['id'] ?? '') . '</code>';
         if (!empty($channel['title'])) $lines[] = 'Title: ' . kamleshmodzz_userinfo_h($channel['title']);
         if (!empty($channel['username']) && $channelMsgId > 0) {
             $lines[] = 'https://t.me/' . kamleshmodzz_userinfo_h($channel['username']) . '/' . $channelMsgId;
         }
+    } elseif (!$lines && $hiddenName !== null) {
+        $lines[] = 'Sender: ' . kamleshmodzz_userinfo_h($hiddenName);
+        $lines[] = 'Id: hidden (forward privacy on)';
     }
     if (!$lines) return;
     if ($updateId > 0) @file_put_contents($cacheFile, (string) $updateId);
 
-    $text = trim((string) ($m['text'] ?? ''));
-    $cmd = strtolower(explode(' ', $text)[0]);
-    $cmd = explode('@', $cmd)[0];
     if ($cmd === '/start') {
         kamleshmodzz_userinfo_send($token, $m['from']['id'], kamleshmodzz_userinfo_intro_text());
     }
