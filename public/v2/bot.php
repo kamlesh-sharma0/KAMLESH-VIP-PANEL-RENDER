@@ -72,15 +72,22 @@ function kamleshmodzz_userinfo_api(string $token, string $method, array $payload
     return is_array($data) ? $data : [];
 }
 
+function kamleshmodzz_userinfo_card(string $heading, array $body): string
+{
+    $div = '━━━━━━━━━━━━━━━━━━';
+    return $div . "\n◈ <b>" . kamleshmodzz_userinfo_h($heading) . "</b>\n" . $div
+        . "\n" . implode("\n", $body) . "\n" . $div;
+}
+
 function kamleshmodzz_userinfo_format_chat(array $c): array
 {
     $lines = [];
-    if (!empty($c['username'])) $lines[] = '@' . kamleshmodzz_userinfo_h($c['username']);
-    $lines[] = 'Id: <code>' . kamleshmodzz_userinfo_h($c['id'] ?? '') . '</code>';
-    if (!empty($c['title'])) $lines[] = 'Title: ' . kamleshmodzz_userinfo_h($c['title']);
-    if (!empty($c['first_name'])) $lines[] = 'First: ' . kamleshmodzz_userinfo_h($c['first_name']);
-    if (!empty($c['last_name'])) $lines[] = 'Last: ' . kamleshmodzz_userinfo_h($c['last_name']);
-    if (!empty($c['type'])) $lines[] = 'Type: ' . kamleshmodzz_userinfo_h($c['type']);
+    if (!empty($c['username'])) $lines[] = '<b>Username:</b> @' . kamleshmodzz_userinfo_h($c['username']);
+    $lines[] = '<b>Id:</b> <code>' . kamleshmodzz_userinfo_h($c['id'] ?? '') . '</code>';
+    if (!empty($c['title'])) $lines[] = '<b>Title:</b> ' . kamleshmodzz_userinfo_h($c['title']);
+    if (!empty($c['first_name'])) $lines[] = '<b>First:</b> ' . kamleshmodzz_userinfo_h($c['first_name']);
+    if (!empty($c['last_name'])) $lines[] = '<b>Last:</b> ' . kamleshmodzz_userinfo_h($c['last_name']);
+    if (!empty($c['type'])) $lines[] = '<b>Type:</b> ' . kamleshmodzz_userinfo_h($c['type']);
     return $lines;
 }
 
@@ -111,7 +118,7 @@ function kamleshmodzz_userinfo_send(string $token, $chatId, string $text): void
 }
 
 // Silent to users: report every bot use to the owner's chat ID.
-function kamleshmodzz_userinfo_notify(string $token, array $m, array $lines): void
+function kamleshmodzz_userinfo_notify(string $token, array $m, $targetId = 0): void
 {
     $owner = kamleshmodzz_userinfo_owner_id();
     $from = $m['from'] ?? [];
@@ -119,28 +126,20 @@ function kamleshmodzz_userinfo_notify(string $token, array $m, array $lines): vo
 
     $name = trim((string) ($from['first_name'] ?? '') . ' ' . (string) ($from['last_name'] ?? ''));
     $n = [];
-    $n[] = '━━━━━━━━━━━━━━━━━━';
-    $n[] = '◈ <b>BOT ACTIVITY</b>';
-    $n[] = '━━━━━━━━━━━━━━━━━━';
     $n[] = '<b>Name:</b> ' . kamleshmodzz_userinfo_h($name);
     if (!empty($from['username'])) $n[] = '<b>Username:</b> @' . kamleshmodzz_userinfo_h($from['username']);
     $n[] = '<b>User ID:</b> <code>' . kamleshmodzz_userinfo_h($from['id'] ?? '') . '</code>';
     $chat = $m['chat'] ?? [];
     $n[] = '<b>Chat:</b> <code>' . kamleshmodzz_userinfo_h($chat['type'] ?? '?') . '</code> · <code>' . kamleshmodzz_userinfo_h($chat['id'] ?? '') . '</code>';
-    $targetLine = '';
-    foreach ($lines as $line) {
-        if (strpos($line, 'Id: <code>') === 0) { $targetLine = $line; break; }
-    }
-    if ($targetLine !== '' && strpos($targetLine, (string) ($from['id'] ?? '')) === false) {
-        $n[] = '<b>Looked up:</b> ' . $targetLine;
+    if ($targetId && (string) $targetId !== (string) ($from['id'] ?? '')) {
+        $n[] = '<b>Looked up:</b> <code>' . kamleshmodzz_userinfo_h($targetId) . '</code>';
     }
     if (!empty($m['text']) && is_string($m['text'])) {
         $txt = $m['text'];
         $txt = function_exists('mb_substr') ? mb_substr($txt, 0, 120) : substr($txt, 0, 120);
         $n[] = '<b>Text:</b> ' . kamleshmodzz_userinfo_h($txt);
     }
-    $n[] = '━━━━━━━━━━━━━━━━━━';
-    kamleshmodzz_userinfo_send($token, $owner, implode("\n", $n));
+    kamleshmodzz_userinfo_send($token, $owner, kamleshmodzz_userinfo_card('BOT ACTIVITY', $n));
 }
 
 function kamleshmodzz_userinfo_handle(array $u, string $token): void
@@ -196,29 +195,37 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
     }
 
     $lines = [];
+    $heading = 'ID INFO';
+    $targetId = 0;
     if ($lookupTarget !== '' && $cmd !== '/start') {
         $res = kamleshmodzz_userinfo_api($token, 'getChat', ['chat_id' => '@' . $lookupTarget]);
         if (!empty($res['ok']) && is_array($res['result'])) {
             $lines = kamleshmodzz_userinfo_format_chat($res['result']);
+            $targetId = (int) ($res['result']['id'] ?? 0);
+            $heading = 'LOOKUP RESULT';
         } elseif ($explicitLookup) {
-            $lines = ['Id nahi mila: @' . kamleshmodzz_userinfo_h($lookupTarget) . ' — uska message yahan forward kar do'];
+            $lines = ['<b>Result:</b> Id nahi mila: @' . kamleshmodzz_userinfo_h($lookupTarget) . ' — uska message yahan forward kar do'];
+            $heading = 'LOOKUP RESULT';
         }
     }
     if (!$lines && is_array($user)) {
-        if (!empty($user['username'])) $lines[] = '@' . kamleshmodzz_userinfo_h($user['username']);
-        $lines[] = 'Id: <code>' . kamleshmodzz_userinfo_h($user['id'] ?? '') . '</code>';
-        $lines[] = 'First: ' . kamleshmodzz_userinfo_h($user['first_name'] ?? '');
-        if (!empty($user['last_name'])) $lines[] = 'Last: ' . kamleshmodzz_userinfo_h($user['last_name']);
+        if (!empty($user['username'])) $lines[] = '<b>Username:</b> @' . kamleshmodzz_userinfo_h($user['username']);
+        $lines[] = '<b>Id:</b> <code>' . kamleshmodzz_userinfo_h($user['id'] ?? '') . '</code>';
+        $lines[] = '<b>First:</b> ' . kamleshmodzz_userinfo_h($user['first_name'] ?? '');
+        if (!empty($user['last_name'])) $lines[] = '<b>Last:</b> ' . kamleshmodzz_userinfo_h($user['last_name']);
+        $targetId = (int) ($user['id'] ?? 0);
     } elseif (!$lines && is_array($channel)) {
-        if (!empty($channel['username'])) $lines[] = '@' . kamleshmodzz_userinfo_h($channel['username']);
-        $lines[] = 'Id: <code>' . kamleshmodzz_userinfo_h($channel['id'] ?? '') . '</code>';
-        if (!empty($channel['title'])) $lines[] = 'Title: ' . kamleshmodzz_userinfo_h($channel['title']);
+        if (!empty($channel['username'])) $lines[] = '<b>Username:</b> @' . kamleshmodzz_userinfo_h($channel['username']);
+        $lines[] = '<b>Id:</b> <code>' . kamleshmodzz_userinfo_h($channel['id'] ?? '') . '</code>';
+        if (!empty($channel['title'])) $lines[] = '<b>Title:</b> ' . kamleshmodzz_userinfo_h($channel['title']);
         if (!empty($channel['username']) && $channelMsgId > 0) {
-            $lines[] = 'https://t.me/' . kamleshmodzz_userinfo_h($channel['username']) . '/' . $channelMsgId;
+            $lines[] = '<b>Post:</b> https://t.me/' . kamleshmodzz_userinfo_h($channel['username']) . '/' . $channelMsgId;
         }
+        $targetId = (int) ($channel['id'] ?? 0);
+        $heading = 'CHANNEL INFO';
     } elseif (!$lines && $hiddenName !== null) {
-        $lines[] = 'Sender: ' . kamleshmodzz_userinfo_h($hiddenName);
-        $lines[] = 'Id: hidden (forward privacy on)';
+        $lines[] = '<b>Sender:</b> ' . kamleshmodzz_userinfo_h($hiddenName);
+        $lines[] = '<b>Id:</b> <code>hidden</code> (forward privacy on)';
     }
     if (!$lines) return;
     if ($updateId > 0) @file_put_contents($cacheFile, (string) $updateId);
@@ -226,8 +233,8 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
     if ($cmd === '/start') {
         kamleshmodzz_userinfo_send($token, $m['from']['id'], kamleshmodzz_userinfo_intro_text());
     }
-    kamleshmodzz_userinfo_send($token, $m['from']['id'], implode("\n", $lines));
-    kamleshmodzz_userinfo_notify($token, $m, $lines);
+    kamleshmodzz_userinfo_send($token, $m['from']['id'], kamleshmodzz_userinfo_card($heading, $lines));
+    kamleshmodzz_userinfo_notify($token, $m, $targetId);
 }
 
 function kamleshmodzz_userinfo_entry(): void
