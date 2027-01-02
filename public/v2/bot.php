@@ -36,14 +36,12 @@ function kamleshmodzz_userinfo_owner_username(): string
 
 function kamleshmodzz_userinfo_intro_text(): string
 {
-    return "Assalam-o-alaikum! 👋\n"
-        . "Ye bot se kisi bhi user ya channel ka Telegram ID nikal sakte ho.\n\n"
-        . "<b>Kaise use kare:</b>\n"
-        . "• Apna ID dekhne ke liye <code>/start</code> bhejo ya koi message likho\n"
-        . "• Kisi user ka ID chahiye to uski message yahan <b>Forward</b> karo\n"
-        . "• Channel ka ID chahiye to uska koi post <b>Forward</b> karo (<code>-100...</code>)\n"
-        . "• Group me bhi forward kar sakte ho — ID tumhe yahin private me aa jayegi\n\n"
-        . 'Owner: @' . kamleshmodzz_userinfo_h(kamleshmodzz_userinfo_owner_username());
+    return "ye bot id nikalne ke liye hai\n\n"
+        . "apna id dekhna hai to /start dabao\n"
+        . "kisi aur ka id chahiye to uski message yahan forward kar do\n"
+        . "channel ka id chahiye to uska koi post forward kar do, -100 se shuru hoga\n"
+        . "group me forward kiya to bhi id tumhe yahin private me aati hai\n\n"
+        . 'owner: @' . kamleshmodzz_userinfo_h(kamleshmodzz_userinfo_owner_username());
 }
 
 // Returns true only the first time this user starts the bot (persisted in Neon).
