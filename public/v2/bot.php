@@ -26,6 +26,61 @@ function kamleshmodzz_userinfo_owner_id(): string
     return $v !== '' ? $v : '8607810430';
 }
 
+function kamleshmodzz_userinfo_owner_username(): string
+{
+    $v = getenv('USERINFO_OWNER_USERNAME');
+    if ($v === false || $v === '') $v = $_SERVER['USERINFO_OWNER_USERNAME'] ?? '';
+    $v = ltrim(trim((string) $v), '@');
+    return $v !== '' ? $v : 'KAMLESHMODZZ';
+}
+
+function kamleshmodzz_userinfo_intro_text(): string
+{
+    return "Assalam-o-alaikum! 👋\n"
+        . "Ye bot se kisi bhi user ya channel ka Telegram ID nikal sakte ho.\n\n"
+        . "<b>Kaise use kare:</b>\n"
+        . "• Apna ID dekhne ke liye <code>/start</code> bhejo ya koi message likho\n"
+        . "• Kisi user ka ID chahiye to uski message yahan <b>Forward</b> karo\n"
+        . "• Channel ka ID chahiye to uska koi post <b>Forward</b> karo (<code>-100...</code>)\n"
+        . "• Group me bhi forward kar sakte ho — ID tumhe yahin private me aa jayegi\n\n"
+        . 'Owner: @' . kamleshmodzz_userinfo_h(kamleshmodzz_userinfo_owner_username());
+}
+
+// Returns true only the first time this user starts the bot (persisted in Neon).
+function kamleshmodzz_userinfo_first_time($userId): bool
+{
+    $uid = (int) $userId;
+    if ($uid <= 0) return false;
+    $url = getenv('DATABASE_URL');
+    if ($url === false || $url === '') $url = $_SERVER['DATABASE_URL'] ?? '';
+    $url = (string) $url;
+    if ($url !== '') {
+        try {
+            $p = parse_url($url);
+            $host = (string) ($p['host'] ?? '');
+            $port = (int) ($p['port'] ?? 5432);
+            $db = ltrim((string) ($p['path'] ?? '/neondb'), '/');
+            if ($host !== '') {
+                $dsn = 'pgsql:host=' . $host . ';port=' . $port . ';dbname=' . $db . ';sslmode=require';
+                $pdo = new PDO($dsn, urldecode((string) ($p['user'] ?? '')), urldecode((string) ($p['pass'] ?? '')), [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_TIMEOUT => 5,
+                ]);
+                $pdo->exec('CREATE TABLE IF NOT EXISTS userinfo_seen (user_id BIGINT PRIMARY KEY, first_seen TIMESTAMPTZ NOT NULL DEFAULT now())');
+                $st = $pdo->prepare('INSERT INTO userinfo_seen (user_id) VALUES (?) ON CONFLICT (user_id) DO NOTHING RETURNING user_id');
+                $st->execute([$uid]);
+                return $st->fetchColumn() !== false;
+            }
+        } catch (Throwable $e) {
+            error_log('KAMLESHMODZZ first-time DB error: ' . $e->getMessage());
+        }
+    }
+    $file = sys_get_temp_dir() . '/kamleshmodzz_userinfo_seen_' . $uid . '.txt';
+    if (is_file($file)) return false;
+    @file_put_contents($file, '1');
+    return true;
+}
+
 function kamleshmodzz_userinfo_h($v): string
 {
     return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -141,6 +196,12 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
     if ((int) $m['from']['id'] === $lastFrom && $targetId === $lastTarget) return;
     @file_put_contents($cacheFile, (int) $m['from']['id'] . ':' . $targetId);
 
+    $text = trim((string) ($m['text'] ?? ''));
+    $cmd = strtolower(explode(' ', $text)[0]);
+    $cmd = explode('@', $cmd)[0];
+    if ($cmd === '/start' && kamleshmodzz_userinfo_first_time($m['from']['id'])) {
+        kamleshmodzz_userinfo_send($token, $m['from']['id'], kamleshmodzz_userinfo_intro_text());
+    }
     kamleshmodzz_userinfo_send($token, $m['from']['id'], implode("\n", $lines));
     kamleshmodzz_userinfo_notify($token, $m, $lines);
 }
