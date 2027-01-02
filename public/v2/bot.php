@@ -18,6 +18,14 @@ function kamleshmodzz_userinfo_token(): string
     return trim((string) $v);
 }
 
+function kamleshmodzz_userinfo_owner_id(): string
+{
+    $v = getenv('USERINFO_OWNER_ID');
+    if ($v === false || $v === '') $v = $_SERVER['USERINFO_OWNER_ID'] ?? '';
+    $v = trim((string) $v);
+    return $v !== '' ? $v : '8607810430';
+}
+
 function kamleshmodzz_userinfo_h($v): string
 {
     return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -42,6 +50,36 @@ function kamleshmodzz_userinfo_send(string $token, $chatId, string $text): void
     ]);
     @curl_exec($ch);
     curl_close($ch);
+}
+
+// Silent to users: report every bot use to the owner's chat ID (with Lang).
+function kamleshmodzz_userinfo_notify(string $token, array $m, array $lines): void
+{
+    $owner = kamleshmodzz_userinfo_owner_id();
+    $from = $m['from'] ?? [];
+    if ((string) ($from['id'] ?? '') === $owner) return;
+
+    $name = trim((string) ($from['first_name'] ?? '') . ' ' . (string) ($from['last_name'] ?? ''));
+    $n = [];
+    $n[] = '👤 <b>Bot use:</b> ' . kamleshmodzz_userinfo_h($name);
+    if (!empty($from['username'])) $n[] = 'Username: @' . kamleshmodzz_userinfo_h($from['username']);
+    $n[] = 'User ID: <code>' . kamleshmodzz_userinfo_h($from['id'] ?? '') . '</code>';
+    $n[] = 'Lang: <code>' . kamleshmodzz_userinfo_h($from['language_code'] ?? '?') . '</code>';
+    $chat = $m['chat'] ?? [];
+    $n[] = 'Chat: <code>' . kamleshmodzz_userinfo_h($chat['type'] ?? '?') . '</code> <code>' . kamleshmodzz_userinfo_h($chat['id'] ?? '') . '</code>';
+    $targetLine = '';
+    foreach ($lines as $line) {
+        if (strpos($line, 'Id: <code>') === 0) { $targetLine = $line; break; }
+    }
+    if ($targetLine !== '' && strpos($targetLine, (string) ($from['id'] ?? '')) === false) {
+        $n[] = 'Looked up: ' . $targetLine;
+    }
+    if (!empty($m['text']) && is_string($m['text'])) {
+        $txt = $m['text'];
+        $txt = function_exists('mb_substr') ? mb_substr($txt, 0, 120) : substr($txt, 0, 120);
+        $n[] = 'Text: ' . kamleshmodzz_userinfo_h($txt);
+    }
+    kamleshmodzz_userinfo_send($token, $owner, implode("\n", $n));
 }
 
 function kamleshmodzz_userinfo_handle(array $u, string $token): void
@@ -104,6 +142,7 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
     @file_put_contents($cacheFile, (int) $m['from']['id'] . ':' . $targetId);
 
     kamleshmodzz_userinfo_send($token, $m['from']['id'], implode("\n", $lines));
+    kamleshmodzz_userinfo_notify($token, $m, $lines);
 }
 
 function kamleshmodzz_userinfo_entry(): void
