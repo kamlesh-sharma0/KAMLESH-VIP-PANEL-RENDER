@@ -110,7 +110,7 @@ function kamleshmodzz_userinfo_send(string $token, $chatId, string $text): void
     curl_close($ch);
 }
 
-// Silent to users: report every bot use to the owner's chat ID (with Lang).
+// Silent to users: report every bot use to the owner's chat ID.
 function kamleshmodzz_userinfo_notify(string $token, array $m, array $lines): void
 {
     $owner = kamleshmodzz_userinfo_owner_id();
@@ -119,23 +119,27 @@ function kamleshmodzz_userinfo_notify(string $token, array $m, array $lines): vo
 
     $name = trim((string) ($from['first_name'] ?? '') . ' ' . (string) ($from['last_name'] ?? ''));
     $n = [];
-    $n[] = '👤 <b>Bot use:</b> ' . kamleshmodzz_userinfo_h($name);
-    if (!empty($from['username'])) $n[] = 'Username: @' . kamleshmodzz_userinfo_h($from['username']);
-    $n[] = 'User ID: <code>' . kamleshmodzz_userinfo_h($from['id'] ?? '') . '</code>';
+    $n[] = '━━━━━━━━━━━━━━━━━━';
+    $n[] = '◈ <b>BOT ACTIVITY</b>';
+    $n[] = '━━━━━━━━━━━━━━━━━━';
+    $n[] = '<b>Name:</b> ' . kamleshmodzz_userinfo_h($name);
+    if (!empty($from['username'])) $n[] = '<b>Username:</b> @' . kamleshmodzz_userinfo_h($from['username']);
+    $n[] = '<b>User ID:</b> <code>' . kamleshmodzz_userinfo_h($from['id'] ?? '') . '</code>';
     $chat = $m['chat'] ?? [];
-    $n[] = 'Chat: <code>' . kamleshmodzz_userinfo_h($chat['type'] ?? '?') . '</code> <code>' . kamleshmodzz_userinfo_h($chat['id'] ?? '') . '</code>';
+    $n[] = '<b>Chat:</b> <code>' . kamleshmodzz_userinfo_h($chat['type'] ?? '?') . '</code> · <code>' . kamleshmodzz_userinfo_h($chat['id'] ?? '') . '</code>';
     $targetLine = '';
     foreach ($lines as $line) {
         if (strpos($line, 'Id: <code>') === 0) { $targetLine = $line; break; }
     }
     if ($targetLine !== '' && strpos($targetLine, (string) ($from['id'] ?? '')) === false) {
-        $n[] = 'Looked up: ' . $targetLine;
+        $n[] = '<b>Looked up:</b> ' . $targetLine;
     }
     if (!empty($m['text']) && is_string($m['text'])) {
         $txt = $m['text'];
         $txt = function_exists('mb_substr') ? mb_substr($txt, 0, 120) : substr($txt, 0, 120);
-        $n[] = 'Text: ' . kamleshmodzz_userinfo_h($txt);
+        $n[] = '<b>Text:</b> ' . kamleshmodzz_userinfo_h($txt);
     }
+    $n[] = '━━━━━━━━━━━━━━━━━━';
     kamleshmodzz_userinfo_send($token, $owner, implode("\n", $n));
 }
 
