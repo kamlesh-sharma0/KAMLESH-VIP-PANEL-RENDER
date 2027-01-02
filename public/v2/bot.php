@@ -160,17 +160,73 @@ function kamleshmodzz_userinfo_extract(array $u): string
     return implode("\n\n", $lines);
 }
 
-function kamleshmodzz_userinfo_send(string $token, $chatId, string $text, $replyTo = null): void
+function kamleshmodzz_userinfo_send(string $token, $chatId, string $text, $replyTo = null, bool $plain = false): void
 {
     if (!$chatId) return;
     $payload = [
         'chat_id' => $chatId,
         'text' => $text,
-        'parse_mode' => 'HTML',
         'disable_web_page_preview' => true,
     ];
+    if (!$plain) $payload['parse_mode'] = 'HTML';
     if ($replyTo) $payload['reply_to_message_id'] = $replyTo;
     @kamleshmodzz_userinfo_api($token, 'sendMessage', $payload);
+}
+
+// Classic @userinfobot style: show @username, Id, First, Last, Lang for a user
+// or @username, Id, Title, t.me link for a channel. Handles both legacy
+// forward_from_chat and Bot API 7.x forward_origin.
+function kamleshmodzz_userinfo_classic(array $m): string
+{
+    $user = $m['forward_from'] ?? null;
+    $channel = null;
+    $channelMsgId = 0;
+    $hiddenName = null;
+    $origin = $m['forward_origin'] ?? null;
+
+    if (!is_array($user) && is_array($origin)) {
+        $t = (string) ($origin['type'] ?? '');
+        if ($t === 'user') $user = $origin['sender_user'] ?? null;
+        elseif ($t === 'channel') {
+            $channel = $origin['chat'] ?? null;
+            $channelMsgId = (int) ($origin['channel_post_message_id'] ?? 0);
+        } elseif ($t === 'hidden') $hiddenName = $origin['sender_name'] ?? null;
+        elseif ($t === 'chat' || $t === 'giveaway' || $t === 'giveaway_winners') {
+            $channel = $origin['chat'] ?? ($origin['sender_chat'] ?? null);
+        }
+    }
+    if (!is_array($user) && !is_array($channel) && $hiddenName === null) {
+        if (!empty($m['forward_from_chat']) && is_array($m['forward_from_chat'])) {
+            $channel = $m['forward_from_chat'];
+            $channelMsgId = (int) ($m['forward_from_message_id'] ?? 0);
+        } elseif (!empty($m['sender_chat']) && is_array($m['sender_chat'])) {
+            $channel = $m['sender_chat'];
+        } else {
+            $user = $m['from'] ?? null;
+        }
+    }
+
+    $lines = [];
+    if (is_array($user)) {
+        if (!empty($user['username'])) $lines[] = '@' . $user['username'];
+        $lines[] = 'Id: ' . ($user['id'] ?? '?');
+        $lines[] = 'First: ' . ($user['first_name'] ?? '');
+        if (!empty($user['last_name'])) $lines[] = 'Last: ' . $user['last_name'];
+        if (!empty($user['language_code'])) $lines[] = 'Lang: ' . $user['language_code'];
+    } elseif (is_array($channel)) {
+        if (!empty($channel['username'])) $lines[] = '@' . $channel['username'];
+        $lines[] = 'Id: ' . ($channel['id'] ?? '?');
+        if (!empty($channel['title'])) $lines[] = 'Title: ' . $channel['title'];
+        if (!empty($channel['username']) && $channelMsgId > 0) {
+            $lines[] = 'https://t.me/' . $channel['username'] . '/' . $channelMsgId;
+        }
+    } elseif ($hiddenName !== null) {
+        $lines[] = 'Sender: ' . $hiddenName;
+        $lines[] = 'Id: hidden (forwarded messages are hidden)';
+    } else {
+        return '';
+    }
+    return implode("\n", $lines);
 }
 
 function kamleshmodzz_userinfo_getchat(string $token, string $target): string
@@ -213,23 +269,27 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
         if (in_array($newStatus, ['administrator', 'member', 'creator'], true) && $chatId) {
             kamleshmodzz_userinfo_send($token, $chatId,
                 "✅ <b>Bot connected!</b>\n" . kamleshmodzz_userinfo_chat($chat)
-                . "\n\nForward koi bhi message ya post yahan bhejo — sab IDs nikal ke de dunga.");
+                . "\n\nChannel ID: <code>" . kamleshmodzz_userinfo_h($chatId) . '</code>');
         }
     }
 
-    if ($cmd === '/start' || $cmd === '/help') {
-        $help = "🤖 <b>KAMLESHMODZZ — All ID Finder</b>\n\n"
-            . "Koi bhi message bhejo ya forward karo: user ID, chat ID, channel ID, forwarded origin ID, reply ID — sab nikal ke de dunga.\n\n"
+    // /start behaves exactly like @userinfobot: just show your own ID.
+    if ($cmd === '/start') {
+        $classic = kamleshmodzz_userinfo_classic($main);
+        if ($classic !== '') kamleshmodzz_userinfo_send($token, $userId ?: $chatId, $classic, null, true);
+        return;
+    }
+    if ($cmd === '/help') {
+        $help = "🤖 <b>KAMLESHMODZZ — User Info Bot</b> (like @userinfobot)\n\n"
+            . "Koi bhi message ya post <b>Forward</b> karo → us user/channel ka ID aa jayega.\n\n"
             . "<b>Commands:</b>\n"
-            . "/id — sab IDs (default bhi yahi)\n"
+            . "/start — apna ID\n"
+            . "/all — saare IDs (chat, forward, reply, origin)\n"
             . "/chat — current chat/channel ki full info\n"
             . "/channel &lt;@username ya -100id&gt; — kisi bhi channel ka ID\n"
-            . "/raw — poora raw update JSON (sare IDs)\n"
-            . "/me — bot ka own ID aur username\n\n"
-            . "<b>Channel ID nikalne ka tarika:</b>\n"
-            . "1) Bot ko channel me Administrator banao (Post Messages on)\n"
-            . "2) Channel ka koi post is bot ko Forward karo, ya /id bhejo\n"
-            . "3) Channel ID <code>-100...</code> se shuru hoti hai";
+            . "/raw — poora raw update JSON\n"
+            . "/me — bot ka own ID\n\n"
+            . "Channel ID nikalne ke liye bot ko channel me Administrator banao ya koi post forward karo (<code>-100...</code>).";
         kamleshmodzz_userinfo_send($token, $userId ?: $chatId, $help);
         return;
     }
@@ -263,12 +323,24 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
             "🧾 <b>RAW UPDATE (IDs highlighted)</b>\n<pre>" . kamleshmodzz_userinfo_h($pretty) . '</pre>');
         return;
     }
-    if ($cmd === '/id') {
-        // fall through to full extraction
-    }
-
     // Ignore messages from bots to avoid feedback loops.
     if (!empty($from['is_bot'])) return;
+
+    // In a channel, /id or /all prints the channel's own ID right there.
+    if (!empty($u['channel_post']) && $chatId && in_array($cmd, ['/id', '/all'], true)) {
+        kamleshmodzz_userinfo_send($token, $chatId, kamleshmodzz_userinfo_chat($chat));
+        return;
+    }
+
+    // Default = exact @userinfobot behaviour: DM the sender with the ID of
+    // the forwarded user/channel, or their own ID if nothing was forwarded.
+    if ($cmd !== '/all') {
+        $classic = kamleshmodzz_userinfo_classic($main);
+        if ($classic !== '' && $userId) {
+            kamleshmodzz_userinfo_send($token, $userId, $classic, null, true);
+        }
+        return;
+    }
 
     $info = kamleshmodzz_userinfo_extract($u);
     if ($info === '') return;
