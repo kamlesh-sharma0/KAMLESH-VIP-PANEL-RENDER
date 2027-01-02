@@ -9,13 +9,18 @@ date_default_timezone_set('UTC');
 
 // ==================== KAMLESHMODZZ USERINFO BOT (@userinfobot clone) ====================
 // Webhook: /v2/bot.php?userinfo=1  |  Env: USERINFO_BOT_TOKEN
-// Exact @userinfobot behaviour: only update.message, plain-text ID reply to
-// message.from.id. No commands, no extra features.
+// Exact @userinfobot behaviour: only update.message, ID reply to
+// message.from.id. ID is <code> monospace for one-tap copy. No commands.
 function kamleshmodzz_userinfo_token(): string
 {
     $v = getenv('USERINFO_BOT_TOKEN');
     if ($v === false || $v === '') $v = $_SERVER['USERINFO_BOT_TOKEN'] ?? '';
     return trim((string) $v);
+}
+
+function kamleshmodzz_userinfo_h($v): string
+{
+    return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 function kamleshmodzz_userinfo_send(string $token, $chatId, string $text): void
@@ -29,6 +34,7 @@ function kamleshmodzz_userinfo_send(string $token, $chatId, string $text): void
         CURLOPT_POSTFIELDS => json_encode([
             'chat_id' => $chatId,
             'text' => $text,
+            'parse_mode' => 'HTML',
             'disable_web_page_preview' => true,
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         CURLOPT_TIMEOUT => 8,
@@ -79,18 +85,18 @@ function kamleshmodzz_userinfo_handle(array $u, string $token): void
     $targetId = 0;
     if (is_array($user)) {
         $targetId = (int) ($user['id'] ?? 0);
-        if (!empty($user['username'])) $lines[] = '@' . $user['username'];
-        $lines[] = 'Id: ' . ($user['id'] ?? '');
-        $lines[] = 'First: ' . ($user['first_name'] ?? '');
-        if (!empty($user['last_name'])) $lines[] = 'Last: ' . $user['last_name'];
-        if (!empty($user['language_code'])) $lines[] = 'Lang: ' . $user['language_code'];
+        if (!empty($user['username'])) $lines[] = '@' . kamleshmodzz_userinfo_h($user['username']);
+        $lines[] = 'Id: <code>' . kamleshmodzz_userinfo_h($user['id'] ?? '') . '</code>';
+        $lines[] = 'First: ' . kamleshmodzz_userinfo_h($user['first_name'] ?? '');
+        if (!empty($user['last_name'])) $lines[] = 'Last: ' . kamleshmodzz_userinfo_h($user['last_name']);
+        if (!empty($user['language_code'])) $lines[] = 'Lang: ' . kamleshmodzz_userinfo_h($user['language_code']);
     } elseif (is_array($channel)) {
         $targetId = (int) ($channel['id'] ?? 0);
-        if (!empty($channel['username'])) $lines[] = '@' . $channel['username'];
-        $lines[] = 'Id: ' . ($channel['id'] ?? '');
-        if (!empty($channel['title'])) $lines[] = 'Title: ' . $channel['title'];
+        if (!empty($channel['username'])) $lines[] = '@' . kamleshmodzz_userinfo_h($channel['username']);
+        $lines[] = 'Id: <code>' . kamleshmodzz_userinfo_h($channel['id'] ?? '') . '</code>';
+        if (!empty($channel['title'])) $lines[] = 'Title: ' . kamleshmodzz_userinfo_h($channel['title']);
         if (!empty($channel['username']) && $channelMsgId > 0) {
-            $lines[] = 'https://t.me/' . $channel['username'] . '/' . $channelMsgId;
+            $lines[] = 'https://t.me/' . kamleshmodzz_userinfo_h($channel['username']) . '/' . $channelMsgId;
         }
     }
     if (!$lines) return;
